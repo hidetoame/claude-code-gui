@@ -1,0 +1,15 @@
+{
+  "name": "claude-code-gui-marketplace",
+  "owner": {
+    "name": "Hideto Amemiya",
+    "url": "https://github.com/hidetoame"
+  },
+  "plugins": [
+    {
+      "name": "claude-code-gui",
+      "description": "GUI for Claude Code — multimodal dialogue (figures, pen, motion). Adds a browser canvas where you and Claude can point at the same things.",
+      "source": "./",
+      "version": "0.1.0"
+    }
+  ]
+}

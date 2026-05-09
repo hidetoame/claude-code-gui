@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Multi-Terminal Canvas</title>
+<style>
+  body { margin: 0; background: #fafaf7; font-family: -apple-system, sans-serif; }
+  #wrap { max-width: 1200px; margin: 0 auto; padding: 12px; }
+
+  /* ページバー (最上部) */
+  .page-bar { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; }
+  .page-bar .breadcrumb a { color: #666; cursor: pointer; text-decoration: none; }
+  .page-bar .breadcrumb a:hover { text-decoration: underline; color: #2563eb; }
+  .page-bar .breadcrumb .current { font-weight: 700; color: #222; }
+  .page-bar .children { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .page-bar .children .label { font-size: 11px; color: #888; }
+  .page-bar .children a { font-size: 12px; padding: 3px 10px; border: 1px solid #ddd; border-radius: 12px; cursor: pointer; color: #444; text-decoration: none; }
+  .page-bar .children a:hover { border-color: #2563eb; color: #2563eb; background: #f0f7ff; }
+  .page-bar button { font-size: 12px; padding: 4px 10px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+  .page-bar button:hover { background: #f0f0f0; }
+  .page-bar .spacer { flex: 1; }
+
+  /* マップ */
+  #map-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-top: 8px; }
+  #map-panel.hidden { display: none; }
+  #map-panel h4 { margin: 0 0 8px; font-size: 13px; color: #666; }
+  #map-panel .map-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #map-panel .map-header h4 { margin: 0; }
+  #map-panel .map-header button { font-size: 12px; padding: 5px 12px; cursor: pointer; border: 1px solid #7c3aed; color: #7c3aed; background: #fff; border-radius: 6px; font-weight: 600; }
+  #map-panel .map-header button:hover { background: #ede9fe; }
+  #map-content svg { width: 100%; height: auto; max-height: 500px; }
+  .map-node:hover rect { stroke-width: 3; }
+
+  /* ビジュアル化モーダルの参照画像 */
+  .vis-ref-thumb { width: 70px; height: 70px; position: relative; cursor: pointer; border: 2px solid #ddd; border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+  .vis-ref-thumb.selected { border-color: #7c3aed; box-shadow: 0 0 0 2px rgba(124,58,237,0.3); }
+  .vis-ref-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+  .vis-ref-thumb .check { position: absolute; top: 2px; right: 2px; background: #7c3aed; color: #fff; width: 18px; height: 18px; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 11px; }
+  .vis-ref-thumb.selected .check { display: flex; }
+
+  /* ルート切替ドロップダウン */
+  .root-dropdown { position: fixed; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 60; min-width: 220px; padding: 4px; }
+  .root-dropdown.hidden { display: none; }
+  .root-dropdown .dd-item { display: block; padding: 8px 12px; cursor: pointer; font-size: 12px; color: #333; border-radius: 4px; }
+  .root-dropdown .dd-item:hover { background: #f0f7ff; color: #2563eb; }
+  .root-dropdown .dd-item.current { background: #2563eb; color: #fff; font-weight: 700; }
+  .root-dropdown .dd-divider { height: 1px; background: #eee; margin: 4px 6px; }
+
+  /* ツールバー */
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; font-size: 13px; color: #333; flex-wrap: wrap; }
+  .bar .sep { width: 1px; height: 20px; background: #ddd; margin: 0 4px; }
+  .bar button { font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+  .bar button:hover { background: #f0f0f0; }
+  .bar button.active { background: #e63946; color: #fff; border-color: #e63946; }
+  .bar .hint { color: #888; font-size: 12px; }
+  .bar .toggle { font-size: 12px; padding: 4px 10px; }
+  .bar .toggle.off { background: #f4f4f4; color: #999; text-decoration: line-through; }
+  .bar .toggle.user.on { border-color: #e63946; color: #e63946; }
+  .bar .toggle.claude.on { border-color: #2563eb; color: #2563eb; }
+
+  svg#canvas { display: block; width: 100%; height: auto; background: #fafaf7; user-select: none; touch-action: none; }
+  svg#canvas.tool-pen, svg#canvas.tool-circle, svg#canvas.tool-rect, svg#canvas.tool-crop { cursor: crosshair; }
+  svg#canvas.tool-path  { cursor: cell; }
+  .crop-rect { fill: rgba(124,58,237,0.1); stroke: #7c3aed; stroke-width: 3; stroke-dasharray: 8 4; pointer-events: none; }
+  #tool-crop.hidden { display: none; }
+
+  /* レスポンシブ: 狭い画面ではツールボタン群を非表示にして select に */
+  .tool-btns { display: inline-flex; gap: 8px; align-items: center; }
+  .tool-select-mobile { display: none; font-size: 13px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; font-family: inherit; }
+  @media (max-width: 880px) {
+    .tool-btns { display: none; }
+    .tool-select-mobile { display: inline-block; }
+  }
+  .layer-hidden { display: none; }
+
+  .mark-stroke   { fill: rgba(230,57,70,0.04); stroke: #e63946; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; }
+  .mark-circle   { fill: rgba(230,57,70,0.05); stroke: #e63946; stroke-width: 4; pointer-events: stroke; cursor: pointer; }
+  .mark-rect     { fill: rgba(230,57,70,0.05); stroke: #e63946; stroke-width: 4; pointer-events: stroke; cursor: pointer; }
+  .mark-polygon  { fill: rgba(230,57,70,0.06); stroke: #e63946; stroke-width: 4; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; }
+  .mark-label    { fill: #e63946; font-weight: 700; font-size: 14px; pointer-events: none; }
+  .preview       { fill: none; stroke: #e63946; stroke-width: 3; stroke-dasharray: 4 4; pointer-events: none; }
+  .vertex        { fill: #e63946; }
+
+  .cmark-circle { fill: rgba(37,99,235,0.05); stroke: #2563eb; stroke-width: 4; stroke-dasharray: 6 4; pointer-events: none; }
+  .cmark-label  { fill: #2563eb; font-weight: 700; font-size: 13px; pointer-events: none; }
+  .cmark-arrow  { stroke: #2563eb; stroke-width: 3; fill: none; pointer-events: none; }
+
+  /* Claude のアニメーション (claude_marks 側で使う) */
+  .anim-pulse  { transform-origin: center; transform-box: fill-box; animation: anim-pulse 1.4s ease-in-out infinite; }
+  @keyframes anim-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.12); opacity: 0.55; } }
+  .anim-flow   { stroke-dasharray: 10 5; animation: anim-flow 1s linear infinite; }
+  @keyframes anim-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -15; } }
+  .anim-fadein { animation: anim-fadein 0.6s ease-out both; }
+  @keyframes anim-fadein { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+  .anim-shake  { animation: anim-shake 0.5s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes anim-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  .anim-trace  { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: anim-trace 2s ease-out forwards; }
+  @keyframes anim-trace { to { stroke-dashoffset: 0; } }
+
+  #marks-info { font-family: monospace; font-size: 11px; color: #555; padding: 6px 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-top: 8px; min-height: 24px; max-height: 100px; overflow: auto; }
+
+  .bottom-bar { display: flex; align-items: center; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+  .bottom-bar #current-trigger { color: #555; font-weight: 600; flex: 1; }
+  .bottom-bar #open-history { font-size: 13px; padding: 6px 14px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+
+  #history-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-top: 8px; padding: 12px; max-height: 320px; overflow-y: auto; }
+  #history-panel h4 { margin: 0 0 8px; font-size: 13px; color: #666; font-weight: 600; }
+  #history-panel.hidden { display: none; }
+  .history-entry { display: flex; align-items: center; padding: 8px 4px; border-bottom: 1px dashed #eee; gap: 12px; }
+  .history-entry:last-child { border-bottom: none; }
+  .history-entry .trigger { flex: 1; font-size: 13px; color: #222; }
+  .history-entry .meta { font-size: 11px; color: #888; }
+  .history-entry .apply, .history-entry .del { font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer; border: 1px solid #ccc; background: #fff; }
+  .history-entry .apply { border-color: #2563eb; color: #2563eb; }
+  .history-entry .apply.active { background: #2563eb; color: #fff; }
+  .history-entry .del { color: #c00; }
+
+  /* コメント入力ボックス (描画後に出現) */
+  .comment-box { position: absolute; background: #fff; border: 2px solid #2563eb; border-radius: 8px; padding: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); z-index: 100; min-width: 300px; max-width: 380px; }
+  .comment-box .cb-header { font-size: 11px; color: #2563eb; font-weight: 700; margin-bottom: 6px; }
+  .comment-box textarea { width: 100%; min-height: 80px; border: 1px solid #ddd; border-radius: 4px; padding: 6px; resize: vertical; font-size: 13px; outline: none; font-family: inherit; box-sizing: border-box; }
+  .comment-box textarea:focus { border-color: #2563eb; }
+  .comment-box .cb-hint { font-size: 11px; color: #888; margin-top: 6px; }
+  .comment-box .cb-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .comment-box .cb-actions button { font-size: 12px; padding: 6px 14px; border-radius: 6px; cursor: pointer; border: 1px solid #ccc; background: #fff; }
+  .comment-box .cb-actions .cb-cancel { color: #666; }
+  .comment-box .cb-actions .cb-send { border-color: #2563eb; background: #2563eb; color: #fff; font-weight: 700; }
+  .comment-box .cb-actions .cb-send:hover:not(:disabled) { background: #1e40af; }
+  .comment-box .cb-actions .cb-send:disabled { background: #c7d2fe; border-color: #c7d2fe; cursor: not-allowed; }
+  .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 200; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+
+  /* Claude質問カード (SVG foreignObject内) */
+  .q-card { background: #fff; border: 2px solid #7c3aed; border-radius: 10px; padding: 14px 16px; font-family: -apple-system, sans-serif; box-shadow: 0 4px 16px rgba(124,58,237,0.2); animation: anim-fadein 0.4s ease-out both; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+  .q-text { font-size: 14px; font-weight: 700; color: #3730a3; margin-bottom: 12px; line-height: 1.4; }
+  .q-item { margin-bottom: 11px; }
+  .q-item-label { font-size: 11px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
+  .q-item-hint { font-size: 10px; color: #9ca3af; font-weight: 400; margin-left: 4px; }
+  .q-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .q-opt { font-size: 12px; padding: 4px 11px; border: 1.5px solid #a78bfa; border-radius: 16px; background: #fff; color: #5b21b6; cursor: pointer; transition: all 0.12s; white-space: nowrap; }
+  .q-opt:hover:not(:disabled) { background: #ede9fe; }
+  .q-opt.selected { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+  .q-opt:disabled { opacity: 0.5; cursor: default; }
+  .q-text-input { width: 100%; min-height: 42px; border: 1px solid #c4b5fd; border-radius: 6px; padding: 6px 8px; font-size: 12px; font-family: inherit; box-sizing: border-box; resize: vertical; outline: none; }
+  .q-text-input:focus { border-color: #7c3aed; }
+  .q-submit { width: 100%; padding: 8px; background: #7c3aed; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; margin-top: 6px; transition: background 0.12s; }
+  .q-submit:hover { background: #6d28d9; }
+  .q-submit:disabled { background: #c4b5fd; cursor: default; }
+
+  /* ファイルDnD: 全画面オーバーレイ */
+  .drop-overlay { position: fixed; inset: 8px; background: rgba(124,58,237,0.12); border: 4px dashed #7c3aed; border-radius: 12px; z-index: 250; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .drop-overlay.hidden { display: none; }
+  .drop-overlay-text { background: #fff; padding: 18px 30px; border-radius: 12px; font-size: 16px; font-weight: 700; color: #5b21b6; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+
+  /* ファイル開く確認モーダル */
+  .confirm-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: flex; align-items: center; justify-content: center; }
+  .confirm-modal.hidden { display: none; }
+  .confirm-card { background: #fff; border-radius: 12px; padding: 20px 22px; max-width: 480px; width: 90%; box-shadow: 0 12px 36px rgba(0,0,0,0.3); }
+  .confirm-card .preview { display: block; max-width: 100%; max-height: 240px; border-radius: 8px; margin: 0 auto 12px; background: #f4f4f4; }
+  .confirm-card .name { font-size: 12px; color: #666; margin-bottom: 12px; word-break: break-all; }
+  .confirm-card .ask { font-size: 15px; font-weight: 700; color: #222; margin-bottom: 14px; }
+  .confirm-card .btns { display: flex; gap: 10px; justify-content: flex-end; }
+  .confirm-card button { font-size: 13px; padding: 8px 18px; border-radius: 8px; cursor: pointer; border: 1px solid #ccc; background: #fff; }
+  .confirm-card .yes { border-color: #7c3aed; background: #7c3aed; color: #fff; font-weight: 700; }
+  .confirm-card .no { color: #666; }
+
+  /* ファイル一覧パネル */
+  #files-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-top: 8px; max-height: 360px; overflow-y: auto; }
+  #files-panel.hidden { display: none; }
+  #files-panel h4 { margin: 0 0 8px; font-size: 13px; color: #666; font-weight: 600; }
+  .file-entry { display: flex; align-items: center; padding: 6px 4px; border-bottom: 1px dashed #eee; gap: 12px; }
+  .file-entry:last-child { border-bottom: none; }
+  .file-entry .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; background: #f4f4f4; flex-shrink: 0; border: 1px solid #eee; }
+  .file-entry .info { flex: 1; min-width: 0; }
+  .file-entry .info .name { font-size: 12px; font-weight: 600; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-entry .info .meta { font-size: 10px; color: #888; }
+  .file-entry button { font-size: 11px; padding: 4px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .file-entry .open { border-color: #7c3aed; color: #7c3aed; }
+  .file-entry .download { border-color: #059669; color: #059669; }
+  .file-entry .copy-path { border-color: #2563eb; color: #2563eb; }
+  .file-entry .del { border-color: #dc2626; color: #dc2626; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <!-- ページバー -->
+  <div class="page-bar">
+    <span class="breadcrumb" id="breadcrumb">📒 ノート</span>
+    <span class="children" id="children"></span>
+    <span class="spacer"></span>
+    <button id="new-root-page">+ ページ</button>
+    <button id="open-map">🗺 ページマップ</button>
+    <button id="open-files">📎 ファイル</button>
+  </div>
+
+  <!-- ファイル一覧パネル -->
+  <div id="files-panel" class="hidden">
+    <h4>📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
+    <div id="files-list"></div>
+  </div>
+
+  <!-- ドロップオーバーレイ -->
+  <div class="drop-overlay hidden" id="drop-overlay">
+    <div class="drop-overlay-text">📷 画像をドロップ</div>
+  </div>
+
+  <!-- ビジュアル化モーダル -->
+  <div class="confirm-modal hidden" id="visualize-modal">
+    <div class="confirm-card" style="max-width:600px;width:90%;">
+      <div class="ask">✨ GPT-Image-2 でビジュアル化</div>
+
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:8px;margin-bottom:4px;">📝 このページから抽出 (編集可) <span style="font-weight:400;color:#888;">※ Claudeが親系譜の文脈と関連ファイルも自動で補完</span></div>
+      <textarea id="vis-canvas-text" style="width:100%;min-height:90px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:11px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
+
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">🖼 参照画像 (このページから複数選択可)</div>
+      <div id="vis-ref-images" style="display:flex;gap:6px;flex-wrap:wrap;max-height:160px;overflow-y:auto;padding:4px;border:1px solid #eee;border-radius:6px;background:#fafafa;"></div>
+
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">💬 補足プロンプト</div>
+      <textarea id="vis-prompt" placeholder="例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ..." style="width:100%;min-height:50px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
+
+      <div style="font-size:11px;color:#666;margin-top:8px;display:flex;gap:10px;align-items:center;">
+        <span>サイズ:</span>
+        <select id="vis-size" style="font-size:11px;padding:3px 6px;border:1px solid #ccc;border-radius:4px;">
+          <option value="1024x1024">1024×1024 (正方形)</option>
+          <option value="1536x1024">1536×1024 (横長)</option>
+          <option value="1024x1536">1024×1536 (縦長)</option>
+        </select>
+      </div>
+
+      <div class="btns" style="margin-top:14px;">
+        <button class="no" id="vis-cancel">取消</button>
+        <button class="yes" id="vis-run" style="background:#7c3aed;border-color:#7c3aed;">✨ 実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 切り抜き確認モーダル -->
+  <div class="confirm-modal hidden" id="crop-confirm-modal">
+    <div class="confirm-card">
+      <div class="ask">✂ この範囲で切り抜く?</div>
+      <canvas id="crop-preview" style="display:block;max-width:100%;max-height:280px;border-radius:8px;margin-bottom:12px;background:#000;"></canvas>
+      <div class="name" id="crop-info"></div>
+      <div class="btns">
+        <button class="no" id="crop-no">取消</button>
+        <button class="yes" id="crop-yes">切り抜く (元画像を上書き)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ルート切替ドロップダウン -->
+  <div class="root-dropdown hidden" id="root-dropdown"></div>
+
+  <!-- 削除確認モーダル (汎用) -->
+  <div class="confirm-modal hidden" id="delete-confirm-modal">
+    <div class="confirm-card">
+      <div class="ask" id="delete-ask">⚠ 削除しますか?</div>
+      <div class="name" id="delete-target-name"></div>
+      <div style="font-size:11px;color:#888;margin-bottom:14px;" id="delete-hint"></div>
+      <div class="btns">
+        <button class="no" id="delete-no">取消</button>
+        <button class="yes" id="delete-yes" style="background:#dc2626;border-color:#dc2626;">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 子ページ作成モーダル -->
+  <div class="confirm-modal hidden" id="page-create-modal">
+    <div class="confirm-card">
+      <div class="ask">+ 子ページを作成</div>
+      <div class="name" id="page-create-parent"></div>
+      <input type="text" id="page-create-input" placeholder="ページのタイトル" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;box-sizing:border-box;margin-bottom:12px;outline:none;"/>
+      <div class="btns">
+        <button class="no" id="page-create-cancel">取消</button>
+        <button class="yes" id="page-create-ok">作成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開く確認モーダル -->
+  <div class="confirm-modal hidden" id="confirm-modal">
+    <div class="confirm-card">
+      <img class="preview hidden" id="confirm-preview"/>
+      <div class="name" id="confirm-name"></div>
+      <div class="ask">Canvas で開きますか?</div>
+      <div class="btns">
+        <button class="no" id="confirm-no">NO (保存だけ)</button>
+        <button class="yes" id="confirm-yes">YES (Canvasで開く)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- マップ -->
+  <div id="map-panel" class="hidden">
+    <div class="map-header">
+      <h4 id="map-title">ページマップ — クリックで遷移</h4>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="new-child-page">+ 子ページ</button>
+        <button id="delete-tree" style="border:1px solid #dc2626;color:#dc2626;background:#fff;font-weight:600;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer;">✕ ページ全体削除</button>
+      </div>
+    </div>
+    <div id="map-content"></div>
+  </div>
+
+  <!-- ツールバー -->
+  <div class="bar">
+    <span style="font-size:12px;color:#666">ツール</span>
+    <span class="tool-btns" id="tool-btns">
+      <button data-tool="pen" class="active">✏️ ペン</button>
+      <button data-tool="circle">○ 丸</button>
+      <button data-tool="rect">□ 矩形</button>
+      <button data-tool="path">📐 パス</button>
+      <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;">✂ 切り抜き</button>
+    </span>
+    <select id="tool-select" class="tool-select-mobile">
+      <option value="pen">✏️ ペン</option>
+      <option value="circle">○ 丸</option>
+      <option value="rect">□ 矩形</option>
+      <option value="path">📐 パス</option>
+      <option value="crop" id="tool-select-crop" hidden>✂ 切り抜き</option>
+    </select>
+    <span class="sep"></span>
+    <span class="hint" id="tool-hint">ペン: ドラッグでなぞって描く</span>
+    <span class="sep"></span>
+    <button id="clear">全消し</button>
+    <span class="sep"></span>
+    <button id="toggle-user" class="toggle user on">●USER 表示</button>
+    <button id="toggle-claude" class="toggle claude on">●Claude 表示</button>
+    <span id="status" style="margin-left:auto;color:#888"></span>
+    <button id="visualize-page" title="このページの内容を GPT-Image-2 でビジュアル化" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
+    <button id="delete-current-page" title="現在のページを削除" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;">✕ ページ削除</button>
+  </div>
+
+  <!-- Canvas -->
+  <svg id="canvas" class="tool-pen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760">
+    <rect width="1200" height="760" fill="#fafaf7"/>
+    <g id="canvas-body">
+      <text x="600" y="380" text-anchor="middle" font-size="18" fill="#888">読み込み中...</text>
+    </g>
+    <g id="marks-layer"></g>
+    <g id="claude-marks-layer"></g>
+    <g id="questions-layer"></g>
+    <g id="preview-layer"></g>
+  </svg>
+
+  <div id="marks-info">同期待ち...</div>
+
+  <!-- 下部 -->
+  <div class="bottom-bar">
+    <span id="current-trigger">現在: 読み込み中…</span>
+    <button id="open-history">履歴 (0) ▾</button>
+  </div>
+  <div id="history-panel" class="hidden">
+    <h4>会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。</h4>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<script>
+const SERVER = window.location.origin;  // server-served なので相対参照
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('canvas');
+const layer = document.getElementById('marks-layer');
+const claudeLayer = document.getElementById('claude-marks-layer');
+const questionsLayer = document.getElementById('questions-layer');
+const previewLayer = document.getElementById('preview-layer');
+const info = document.getElementById('marks-info');
+const status = document.getElementById('status');
+const toolHint = document.getElementById('tool-hint');
+const canvasBody = document.getElementById('canvas-body');
+const historyPanel = document.getElementById('history-panel');
+const historyList = document.getElementById('history-list');
+const openHistoryBtn = document.getElementById('open-history');
+const currentTriggerEl = document.getElementById('current-trigger');
+const breadcrumbEl = document.getElementById('breadcrumb');
+const childrenEl = document.getElementById('children');
+const mapPanel = document.getElementById('map-panel');
+const mapContent = document.getElementById('map-content');
+
+const HINTS = {
+  pen:    'ペン: ドラッグでなぞって描く',
+  circle: '丸: 中心からドラッグして半径',
+  rect:   '矩形: 角からドラッグしてサイズ決定',
+  path:   'パス: クリックで頂点 → ダブルクリック / 始点クリックで閉じる / Esc取消',
+  crop:   '切り抜き: ドラッグで範囲指定 → 確認 → 元画像をその範囲で置換'
+};
+
+let tool = 'pen';
+let counter = 0;
+const marks = [];
+let claudeLine = 'Claude: なし';
+let dragging = false;
+let activeEl = null;
+let activeId = 0;
+let penPoints = [];
+let circleCenter = null;
+let rectStartPt = null;
+let pathVertices = [];
+let pathPreview = null;
+let pathVerticesGroup = null;
+let cropStartPt = null;
+let cropEl = null;
+let currentHistoryId = null;
+let lastSeenLatestId = null;
+let currentPageId = 'p2';  // デフォルト: MVを作りたい
+
+function svgPoint(evt) {
+  const pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function pointsToD(pts, close=false) {
+  const d = pts.map((p,i) => (i===0?'M':'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+  return close ? d + ' Z' : d;
+}
+function pointsToPolygon(pts) {
+  return pts.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+}
+function escapeHtml(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
+
+async function syncMarks() {
+  try {
+    await fetch(SERVER + '/marks?page_id=' + currentPageId, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(marks) });
+    status.textContent = '同期 ' + new Date().toLocaleTimeString();
+  } catch (e) { status.textContent = '⚠ サーバ未起動'; }
+}
+function refreshInfo() {
+  const u = marks.length === 0 ? 'USER: なし' :
+    'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
+  info.textContent = u + '   |   ' + claudeLine;
+  syncMarks();
+}
+function refreshClaudeInfo(items) {
+  claudeLine = (!items || items.length === 0) ? 'Claude: なし' :
+    'Claude: ' + items.map(c => `${c.id||'-'}`).join(' ');
+  const u = marks.length === 0 ? 'USER: なし' :
+    'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
+  info.textContent = u + '   |   ' + claudeLine;
+}
+
+function attachDeleteHandler(el, id, ...extra) {
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    el.remove();
+    extra.forEach(x => x && x.remove());
+    const i = marks.findIndex(m => m.id === id);
+    if (i >= 0) marks.splice(i,1);
+    refreshInfo();
+  });
+}
+function showToast(text, ms=3000) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+async function copyToClipboard(text) {
+  // 1. navigator.clipboard (HTTPS or localhost のみ)
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {}
+  // 2. execCommand fallback (iframe でも動くことが多い)
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;left:0;top:0;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) return true;
+  } catch (e) {}
+  return false;
+}
+
+// 手動コピー用: 画面中央に textarea を出す (全選択済み)
+function showManualCopy(text) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:300;display:flex;align-items:center;justify-content:center;';
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:10px;padding:16px;max-width:560px;width:90%;box-shadow:0 8px 24px rgba(0,0,0,0.3);">
+      <div style="font-size:13px;font-weight:700;color:#222;margin-bottom:8px;">📋 クリップボードAPI使えず — 手動コピー</div>
+      <div style="font-size:11px;color:#888;margin-bottom:6px;">下のテキストを Cmd+A → Cmd+C → Claude Code で Cmd+V → Enter</div>
+      <textarea id="manual-copy-text" style="width:100%;min-height:120px;font-family:monospace;font-size:12px;padding:8px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box;"></textarea>
+      <div style="text-align:right;margin-top:8px;"><button id="manual-copy-close" style="font-size:12px;padding:6px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;cursor:pointer;">閉じる (Esc)</button></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const ta = overlay.querySelector('#manual-copy-text');
+  ta.value = text;
+  setTimeout(() => { ta.focus(); ta.select(); }, 0);
+  const close = () => overlay.remove();
+  overlay.querySelector('#manual-copy-close').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  window.addEventListener('keydown', function esc(e){ if (e.key === 'Escape'){ close(); window.removeEventListener('keydown', esc);} });
+}
+
+function showCommentBox(mark) {
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return;
+  const screenX = mark.cx * ctm.a + ctm.e;
+  const screenY = mark.cy * ctm.d + ctm.f;
+  const box = document.createElement('div');
+  box.className = 'comment-box';
+  const meta = `kind=${mark.kind} / id=${mark.id} / cx=${Math.round(mark.cx)} cy=${Math.round(mark.cy)}` +
+    (mark.r ? ` r=${Math.round(mark.r)}` : '') +
+    (mark.w ? ` w=${Math.round(mark.w)} h=${Math.round(mark.h)}` : '');
+  box.innerHTML = `
+    <div class="cb-header">📝 図形 #${mark.id} (${mark.kind}) への指示</div>
+    <textarea placeholder="ここに指示を書く (Enterは改行)"></textarea>
+    <div class="cb-hint">Cmd+Enter: 送信 / Esc: 取消</div>
+    <div class="cb-actions">
+      <button class="cb-cancel">取消</button>
+      <button class="cb-send">送信</button>
+    </div>
+  `;
+  box.style.left = Math.min(window.innerWidth - 400, screenX + window.scrollX + 20) + 'px';
+  box.style.top = (screenY + window.scrollY + 20) + 'px';
+  document.body.appendChild(box);
+  const ta = box.querySelector('textarea');
+  setTimeout(() => ta.focus(), 0);
+  const submit = async () => {
+    const text = ta.value.trim();
+    if (!text) { box.remove(); return; }
+    const payload = `[Canvas指示 / page=${currentPageId} / ${meta}]\n${text}`;
+    box.remove();
+    try {
+      await fetch(SERVER + '/instructions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ page_id: currentPageId, mark: mark, text: text })
+      });
+    } catch (err) {}
+    const ok = await copyToClipboard(payload);
+    if (ok) {
+      showToast('💾 サーバ保存 + 📋 クリップボードOK / Claudeに「やって」or Cmd+V', 4000);
+    } else {
+      showToast('💾 サーバ保存 / Claudeに「やって」と打って', 4000);
+    }
+  };
+  const sendBtn = box.querySelector('.cb-send');
+  sendBtn.disabled = true;
+  ta.addEventListener('input', () => { sendBtn.disabled = !ta.value.trim(); });
+  sendBtn.addEventListener('click', () => { if (!sendBtn.disabled) submit(); });
+  box.querySelector('.cb-cancel').addEventListener('click', () => box.remove());
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { box.remove(); return; }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (ta.value.trim()) submit();
+    }
+  });
+}
+
+function addLabel(cx, cy, id) {
+  const label = document.createElementNS(SVGNS, 'text');
+  label.setAttribute('x', cx); label.setAttribute('y', cy + 5);
+  label.setAttribute('text-anchor', 'middle');
+  label.setAttribute('class', 'mark-label');
+  label.textContent = '#' + id;
+  layer.appendChild(label);
+  return label;
+}
+
+function penStart(evt) { dragging=true; penPoints=[svgPoint(evt)]; counter+=1; activeId=counter; activeEl=document.createElementNS(SVGNS,'path'); activeEl.setAttribute('class','mark-stroke'); activeEl.setAttribute('d',pointsToD(penPoints)); layer.appendChild(activeEl); }
+function penMove(evt) { const p=svgPoint(evt); const last=penPoints[penPoints.length-1]; if(Math.hypot(p.x-last.x,p.y-last.y)<2)return; penPoints.push(p); activeEl.setAttribute('d',pointsToD(penPoints)); }
+function penEnd() { if(penPoints.length<4){activeEl.remove();return;} activeEl.setAttribute('d',pointsToD(penPoints,true)); const xs=penPoints.map(p=>p.x),ys=penPoints.map(p=>p.y); const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2; const lab=addLabel(cx,cy,activeId); attachDeleteHandler(activeEl,activeId,lab); const m={id:activeId,kind:'stroke',cx,cy,points:penPoints.map(p=>[Math.round(p.x),Math.round(p.y)])}; marks.push(m); refreshInfo(); showCommentBox(m); }
+
+function circleStart(evt) { dragging=true; circleCenter=svgPoint(evt); counter+=1; activeId=counter; activeEl=document.createElementNS(SVGNS,'circle'); activeEl.setAttribute('cx',circleCenter.x); activeEl.setAttribute('cy',circleCenter.y); activeEl.setAttribute('r',0); activeEl.setAttribute('class','mark-circle'); layer.appendChild(activeEl); }
+function circleMove(evt) { const p=svgPoint(evt); activeEl.setAttribute('r', Math.hypot(p.x-circleCenter.x,p.y-circleCenter.y)); }
+function circleEnd() { const r=parseFloat(activeEl.getAttribute('r')); if(r<8){activeEl.remove();return;} const cx=circleCenter.x,cy=circleCenter.y; const lab=addLabel(cx,cy,activeId); attachDeleteHandler(activeEl,activeId,lab); const m={id:activeId,kind:'circle',cx,cy,r:Math.round(r)}; marks.push(m); refreshInfo(); showCommentBox(m); }
+
+function rectStart(evt) { dragging=true; rectStartPt=svgPoint(evt); counter+=1; activeId=counter; activeEl=document.createElementNS(SVGNS,'rect'); activeEl.setAttribute('x',rectStartPt.x); activeEl.setAttribute('y',rectStartPt.y); activeEl.setAttribute('width',0); activeEl.setAttribute('height',0); activeEl.setAttribute('class','mark-rect'); layer.appendChild(activeEl); }
+function rectMove(evt) { const p=svgPoint(evt); const x=Math.min(p.x,rectStartPt.x), y=Math.min(p.y,rectStartPt.y); activeEl.setAttribute('x',x); activeEl.setAttribute('y',y); activeEl.setAttribute('width',Math.abs(p.x-rectStartPt.x)); activeEl.setAttribute('height',Math.abs(p.y-rectStartPt.y)); }
+function rectEnd() { const w=parseFloat(activeEl.getAttribute('width')),h=parseFloat(activeEl.getAttribute('height')); if(w<8||h<8){activeEl.remove();return;} const x=parseFloat(activeEl.getAttribute('x')),y=parseFloat(activeEl.getAttribute('y')); const cx=x+w/2,cy=y+h/2; const lab=addLabel(cx,cy,activeId); attachDeleteHandler(activeEl,activeId,lab); const m={id:activeId,kind:'rect',cx,cy,x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h)}; marks.push(m); refreshInfo(); showCommentBox(m); }
+
+function pathClick(evt) {
+  const p = svgPoint(evt);
+  if (pathVertices.length === 0) {
+    counter += 1; activeId = counter;
+    pathVerticesGroup = document.createElementNS(SVGNS, 'g');
+    previewLayer.appendChild(pathVerticesGroup);
+    pathPreview = document.createElementNS(SVGNS, 'path');
+    pathPreview.setAttribute('class', 'preview');
+    previewLayer.appendChild(pathPreview);
+  } else {
+    const start = pathVertices[0];
+    if (pathVertices.length >= 3 && Math.hypot(p.x-start.x, p.y-start.y) < 12) { closePath(); return; }
+  }
+  pathVertices.push(p);
+  const v = document.createElementNS(SVGNS, 'circle');
+  v.setAttribute('cx', p.x); v.setAttribute('cy', p.y); v.setAttribute('r', 4); v.setAttribute('class', 'vertex');
+  pathVerticesGroup.appendChild(v);
+  updatePathPreview(p);
+}
+function pathMove(evt) { if (pathVertices.length === 0) return; updatePathPreview(svgPoint(evt)); }
+function updatePathPreview(cursor) { const pts = [...pathVertices, cursor]; pathPreview.setAttribute('d', pointsToD(pts)); }
+function closePath() {
+  if (pathVertices.length < 3) { cancelPath(); return; }
+  const poly = document.createElementNS(SVGNS, 'polygon');
+  poly.setAttribute('points', pointsToPolygon(pathVertices));
+  poly.setAttribute('class', 'mark-polygon');
+  layer.appendChild(poly);
+  const xs = pathVertices.map(p=>p.x), ys = pathVertices.map(p=>p.y);
+  const cx = (Math.min(...xs)+Math.max(...xs))/2, cy = (Math.min(...ys)+Math.max(...ys))/2;
+  const lab = addLabel(cx, cy, activeId);
+  attachDeleteHandler(poly, activeId, lab);
+  const m = {id: activeId, kind:'polygon', cx, cy, points: pathVertices.map(p=>[Math.round(p.x), Math.round(p.y)])};
+  marks.push(m);
+  cleanupPathPreview(); refreshInfo(); showCommentBox(m);
+}
+function cancelPath() { cleanupPathPreview(); }
+function cleanupPathPreview() {
+  pathVertices = [];
+  if (pathPreview) { pathPreview.remove(); pathPreview = null; }
+  if (pathVerticesGroup) { pathVerticesGroup.remove(); pathVerticesGroup = null; }
+}
+
+function cropStart(evt) {
+  dragging = true;
+  cropStartPt = svgPoint(evt);
+  cropEl = document.createElementNS(SVGNS, 'rect');
+  cropEl.setAttribute('x', cropStartPt.x);
+  cropEl.setAttribute('y', cropStartPt.y);
+  cropEl.setAttribute('width', 0);
+  cropEl.setAttribute('height', 0);
+  cropEl.setAttribute('class', 'crop-rect');
+  previewLayer.appendChild(cropEl);
+}
+function cropMove(evt) {
+  const p = svgPoint(evt);
+  const x = Math.min(p.x, cropStartPt.x);
+  const y = Math.min(p.y, cropStartPt.y);
+  cropEl.setAttribute('x', x);
+  cropEl.setAttribute('y', y);
+  cropEl.setAttribute('width', Math.abs(p.x - cropStartPt.x));
+  cropEl.setAttribute('height', Math.abs(p.y - cropStartPt.y));
+}
+function setTool(t) {
+  cancelPath();
+  tool = t;
+  svg.setAttribute('class', t ? 'tool-' + t : '');
+  document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x.dataset.tool === t));
+  const sel = document.getElementById('tool-select');
+  if (sel) sel.value = t || '';
+  toolHint.textContent = (t && HINTS[t]) ? HINTS[t] : '';
+}
+
+document.getElementById('tool-select').addEventListener('change', e => {
+  setTool(e.target.value || null);
+});
+
+async function cropEnd() {
+  if (!cropEl) { setTool(null); return; }
+  const w = parseFloat(cropEl.getAttribute('width'));
+  const h = parseFloat(cropEl.getAttribute('height'));
+  if (w < 12 || h < 12) { cropEl.remove(); cropEl = null; setTool(null); return; }
+  const x = parseFloat(cropEl.getAttribute('x'));
+  const y = parseFloat(cropEl.getAttribute('y'));
+  const ok = await askCropConfirm(x, y, w, h);
+  if (cropEl) { cropEl.remove(); cropEl = null; }
+  if (ok) await performCrop(x, y, w, h);
+  setTool(null);  // 切り抜きアクション完了後は何もツール選択なし (全ボタン白)
+}
+
+function isMarkTarget(el) {
+  return el.classList && (el.classList.contains('mark-stroke') || el.classList.contains('mark-circle') || el.classList.contains('mark-rect') || el.classList.contains('mark-polygon'));
+}
+svg.addEventListener('mousedown', (evt) => {
+  if (isMarkTarget(evt.target)) return;
+  if (evt.target.closest && evt.target.closest('.q-card')) return;
+  if (tool === 'pen') penStart(evt);
+  else if (tool === 'circle') circleStart(evt);
+  else if (tool === 'rect') rectStart(evt);
+  else if (tool === 'crop') cropStart(evt);
+});
+svg.addEventListener('mousemove', (evt) => {
+  if (tool === 'pen' && dragging) penMove(evt);
+  else if (tool === 'circle' && dragging) circleMove(evt);
+  else if (tool === 'rect' && dragging) rectMove(evt);
+  else if (tool === 'crop' && dragging) cropMove(evt);
+  else if (tool === 'path') pathMove(evt);
+});
+window.addEventListener('mouseup', () => {
+  if (!dragging) return;
+  if (tool === 'pen') penEnd();
+  else if (tool === 'circle') circleEnd();
+  else if (tool === 'rect') rectEnd();
+  else if (tool === 'crop') { dragging = false; cropEnd(); return; }
+  dragging = false;
+});
+svg.addEventListener('click', (evt) => {
+  if (tool === 'path') {
+    if (isMarkTarget(evt.target)) return;
+    pathClick(evt);
+  }
+});
+svg.addEventListener('dblclick', () => { if (tool === 'path') closePath(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && tool === 'path') cancelPath();
+  if (e.key === 'Enter' && tool === 'path') closePath();
+});
+
+document.querySelectorAll('[data-tool]').forEach(b => {
+  b.addEventListener('click', () => {
+    cancelPath();
+    tool = b.dataset.tool;
+    document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x===b));
+    svg.setAttribute('class', 'tool-' + tool);
+    toolHint.textContent = HINTS[tool];
+  });
+});
+document.getElementById('clear').addEventListener('click', () => {
+  layer.innerHTML = ''; marks.length = 0; refreshInfo();
+  document.querySelectorAll('.comment-box').forEach(b => b.remove());
+});
+
+function bindToggle(btnId, layerEl, color) {
+  const btn = document.getElementById(btnId);
+  let on = true;
+  btn.addEventListener('click', () => {
+    on = !on;
+    layerEl.classList.toggle('layer-hidden', !on);
+    btn.classList.toggle('on', on); btn.classList.toggle('off', !on);
+    btn.textContent = (on ? '●' : '○') + (color === 'user' ? 'USER ' : 'Claude ') + (on ? '表示' : '非表示');
+  });
+}
+bindToggle('toggle-user', layer, 'user');
+bindToggle('toggle-claude', claudeLayer, 'claude');
+
+async function pollClaudeMarks() {
+  try {
+    const r = await fetch(SERVER + '/claude-marks?page_id=' + currentPageId + '&ts=' + Date.now());
+    const items = await r.json();
+    claudeLayer.innerHTML = '';
+    (items || []).forEach(m => {
+      const animCls = m.animation ? ' anim-' + m.animation : '';
+      if (m.kind === 'arrow' && m.x1 != null) {
+        const line = document.createElementNS(SVGNS, 'line');
+        line.setAttribute('x1', m.x1); line.setAttribute('y1', m.y1);
+        line.setAttribute('x2', m.x2); line.setAttribute('y2', m.y2);
+        line.setAttribute('class', 'cmark-arrow' + animCls);
+        line.setAttribute('marker-end', 'url(#arrowhead)');
+        claudeLayer.appendChild(line);
+      } else if (m.kind === 'text') {
+        // 文字専用 (circle なし)
+        const t = document.createElementNS(SVGNS, 'text');
+        t.setAttribute('x', m.cx);
+        t.setAttribute('y', m.cy);
+        t.setAttribute('text-anchor', m.anchor || 'middle');
+        t.setAttribute('class', 'cmark-label' + animCls);
+        if (m.size) t.setAttribute('font-size', m.size);
+        if (m.color) t.setAttribute('fill', m.color);
+        t.textContent = m.text || '';
+        claudeLayer.appendChild(t);
+      } else {
+        const c = document.createElementNS(SVGNS, 'circle');
+        c.setAttribute('cx', m.cx); c.setAttribute('cy', m.cy);
+        c.setAttribute('r', m.r || 40);
+        c.setAttribute('class', 'cmark-circle' + animCls);
+        claudeLayer.appendChild(c);
+        if (m.label) {
+          const t = document.createElementNS(SVGNS, 'text');
+          t.setAttribute('x', m.cx);
+          t.setAttribute('y', m.cy - (m.r || 40) - 8);
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('class', 'cmark-label' + animCls);
+          t.textContent = m.label;
+          claudeLayer.appendChild(t);
+        }
+      }
+    });
+    refreshClaudeInfo(items);
+  } catch (e) {}
+}
+const defs = document.createElementNS(SVGNS, 'defs');
+defs.innerHTML = '<marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>';
+svg.insertBefore(defs, svg.firstChild);
+setInterval(pollClaudeMarks, 1500);
+pollClaudeMarks();
+
+// ===== Claude 質問カード (複数項目フォーム対応) =====
+let lastQuestionsJSON = '';
+
+function renderQuestionItem(it, answered, ans) {
+  const v = ans ? ans[it.id] : undefined;
+  const dis = answered ? 'disabled' : '';
+  const lbl = it.label ? `<div class="q-item-label">${escapeHtml(it.label)}${it.hint ? ` <span class="q-item-hint">${escapeHtml(it.hint)}</span>` : ''}</div>` : '';
+  if (it.type === 'text') {
+    return `<div class="q-item" data-iid="${it.id}" data-type="text">${lbl}` +
+      `<textarea class="q-text-input" placeholder="${escapeHtml(it.placeholder || '')}" ${dis}>${escapeHtml(v || '')}</textarea></div>`;
+  }
+  if (it.type === 'score') {
+    const min = it.min ?? 1, max = it.max ?? 5;
+    let btns = '';
+    for (let i = min; i <= max; i++) btns += `<button class="q-opt${v == i ? ' selected' : ''}" ${dis} data-val="${i}">${i}</button>`;
+    const ends = (it.minLabel || it.maxLabel) ?
+      `<div style="display:flex;justify-content:space-between;font-size:10px;color:#888;margin-top:2px;"><span>${escapeHtml(it.minLabel||'')}</span><span>${escapeHtml(it.maxLabel||'')}</span></div>` : '';
+    return `<div class="q-item" data-iid="${it.id}" data-type="score">${lbl}<div class="q-opts">${btns}</div>${ends}</div>`;
+  }
+  if (it.type === 'multi') {
+    const arr = Array.isArray(v) ? v : [];
+    const opts = (it.options || []).map(o => `<button class="q-opt${arr.includes(o.id) ? ' selected' : ''}" ${dis} data-oid="${o.id}">${escapeHtml(o.label)}</button>`).join('');
+    const lbl2 = it.label ? `<div class="q-item-label">${escapeHtml(it.label)} <span class="q-item-hint">(複数可)</span></div>` : '';
+    return `<div class="q-item" data-iid="${it.id}" data-type="multi">${lbl2}<div class="q-opts">${opts}</div></div>`;
+  }
+  // single (default)
+  const opts = (it.options || []).map(o => `<button class="q-opt${v === o.id ? ' selected' : ''}" ${dis} data-oid="${o.id}">${escapeHtml(o.label)}</button>`).join('');
+  return `<div class="q-item" data-iid="${it.id}" data-type="single">${lbl}<div class="q-opts">${opts}</div></div>`;
+}
+
+async function pollQuestions() {
+  try {
+    const r = await fetch(SERVER + '/questions?page_id=' + currentPageId + '&ts=' + Date.now());
+    const items = await r.json();
+    const sig = JSON.stringify(items);
+    if (sig === lastQuestionsJSON) return;
+    lastQuestionsJSON = sig;
+    questionsLayer.innerHTML = '';
+    (items || []).forEach(q => {
+      // answered でもカードは残す (雨宮指示: 確認できる状態にしておく / Claudeが読んだ後に消す)
+      const answered = !!q.answered;
+      const ans = q.answer || {};
+      const itemList = q.items || (q.options ? [{id:'_main', type:'single', options:q.options}] : []);
+      const w = q.width || 440;
+      let h = 40 + 28 + 48;
+      itemList.forEach(it => { h += (it.type === 'text') ? 88 : 72; });
+      h = Math.min(h, 720);
+      const fo = document.createElementNS(SVGNS, 'foreignObject');
+      fo.setAttribute('x', (q.cx || 600) - w / 2);
+      fo.setAttribute('y', (q.cy || 400) - h / 2);
+      fo.setAttribute('width', w);
+      fo.setAttribute('height', h);
+      const div = document.createElement('div');
+      div.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+      div.className = 'q-card' + (answered ? ' answered' : '');
+      div.dataset.qid = q.id;
+      div.dataset.pid = currentPageId;
+      const itemsHtml = itemList.map(it => renderQuestionItem(it, answered, ans)).join('');
+      const submitBtn = answered
+        ? `<button class="q-submit" disabled>確認待ち</button>`
+        : `<button class="q-submit">送信</button>`;
+      div.innerHTML = `<div class="q-text">${escapeHtml(q.text || '')}</div>${itemsHtml}${submitBtn}`;
+      fo.appendChild(div);
+      questionsLayer.appendChild(fo);
+    });
+  } catch(e) {}
+}
+setInterval(pollQuestions, 1500);
+pollQuestions();
+
+// 委譲クリック: 個別選択 + 送信
+document.addEventListener('click', async (e) => {
+  // 送信
+  const submit = e.target.closest('.q-submit');
+  if (submit) {
+    e.stopPropagation();
+    const card = submit.closest('.q-card');
+    const qid = card.dataset.qid;
+    const pid = card.dataset.pid;
+    const answers = {};
+    card.querySelectorAll('.q-item').forEach(itm => {
+      const iid = itm.dataset.iid;
+      const type = itm.dataset.type;
+      if (type === 'text') {
+        answers[iid] = itm.querySelector('.q-text-input').value.trim();
+      } else if (type === 'multi') {
+        answers[iid] = [...itm.querySelectorAll('.q-opt.selected')].map(b => b.dataset.oid);
+      } else if (type === 'score') {
+        const sel = itm.querySelector('.q-opt.selected');
+        answers[iid] = sel ? Number(sel.dataset.val) : null;
+      } else {
+        const sel = itm.querySelector('.q-opt.selected');
+        answers[iid] = sel ? sel.dataset.oid : null;
+      }
+    });
+    submit.disabled = true; submit.textContent = '送信中...';
+    await fetch(SERVER + '/answers?page_id=' + pid, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({question_id: qid, answers})
+    }).catch(()=>{});
+    try {
+      const r = await fetch(SERVER + '/questions?page_id=' + pid);
+      const qs = await r.json();
+      const updated = qs.map(q => q.id === qid ? {...q, answered: true, answer: answers} : q);
+      await fetch(SERVER + '/questions?page_id=' + pid, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(updated)
+      });
+    } catch(e) {}
+    showToast('✅ 送信完了 / Claudeに渡したよ', 3500);
+    return;
+  }
+  // 個別選択 (single/multi/score)
+  const btn = e.target.closest('.q-opt');
+  if (!btn || btn.disabled) return;
+  e.stopPropagation();
+  const item = btn.closest('.q-item');
+  if (!item) return;
+  const type = item.dataset.type;
+  if (type === 'multi') {
+    btn.classList.toggle('selected');
+  } else {
+    item.querySelectorAll('.q-opt').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+  }
+});
+
+// ===== ページ =====
+async function fetchPages() {
+  try {
+    const r = await fetch(SERVER + '/pages?ts=' + Date.now());
+    return await r.json();
+  } catch (e) { return []; }
+}
+function getPage(pages, id) { return pages.find(p => p.id === id); }
+function getAncestors(pages, pageId) {
+  const path = []; let cur = getPage(pages, pageId);
+  while (cur) { path.unshift(cur); cur = cur.parent_id ? getPage(pages, cur.parent_id) : null; }
+  return path;
+}
+function getChildren(pages, pageId) { return pages.filter(p => p.parent_id === pageId); }
+
+async function refreshPageBar() {
+  const pages = await fetchPages();
+  // ルート2つ以上なら開くボタンに ▼
+  const roots = pages.filter(p => !p.parent_id);
+  document.getElementById('open-map').textContent = roots.length >= 2 ? '🗺 ページマップ ▼' : '🗺 ページマップ';
+  const ancestors = getAncestors(pages, currentPageId);
+  let bc = '<a data-page-root="1">📒 ノート</a>';
+  ancestors.forEach((p, i) => {
+    bc += ' / ';
+    if (i < ancestors.length - 1) {
+      bc += `<a data-page="${p.id}">${escapeHtml(p.title)}</a>`;
+    } else {
+      bc += `<span class="current">📄 ${escapeHtml(p.title)} ★</span>`;
+    }
+  });
+  breadcrumbEl.innerHTML = bc;
+  breadcrumbEl.querySelectorAll('a[data-page]').forEach(a => a.addEventListener('click', () => switchPage(a.dataset.page)));
+
+  const children = getChildren(pages, currentPageId);
+  if (children.length === 0) {
+    childrenEl.innerHTML = '<span class="label">子ページなし</span>';
+  } else {
+    childrenEl.innerHTML = '<span class="label">子:</span> ' +
+      children.map(c => `<a data-page="${c.id}">${escapeHtml(c.title)}</a>`).join(' ');
+    childrenEl.querySelectorAll('a').forEach(a => a.addEventListener('click', () => switchPage(a.dataset.page)));
+  }
+}
+
+async function switchPage(pageId, doPost=true) {
+  currentPageId = pageId;
+  currentHistoryId = null;
+  lastSeenLatestId = null;
+  // ページが変わったら雨宮の手書き(赤)とClaudeの印(青)を一旦クリア。新ページのものを取得。
+  layer.innerHTML = '';
+  claudeLayer.innerHTML = '';
+  questionsLayer.innerHTML = '';
+  lastQuestionsJSON = '';
+  marks.length = 0;
+  refreshInfo();
+  if (doPost) {
+    fetch(SERVER + '/current-page', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({page_id: pageId})
+    }).catch(()=>{});
+  }
+  await refreshPageBar();
+  const r = await fetch(SERVER + '/history?page_id=' + pageId);
+  const items = await r.json();
+  if (items.length === 0) {
+    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">このページにはまだCanvasがありません</text><text x="600" y="410" text-anchor="middle" font-size="13" fill="#aaa">Claudeとの会話で内容が追加されます</text>';
+    currentTriggerEl.textContent = '現在ページ: (空)';
+  } else {
+    // 画像表示history (trigger に "📷 画像表示:") はページ本体ではないのでスキップ
+    const structural = items.filter(it => !(it.trigger || '').startsWith('📷 画像表示:'));
+    const target = structural.length > 0 ? structural[structural.length - 1] : items[items.length - 1];
+    await applyHistory(target.id);
+    lastSeenLatestId = items[items.length - 1].id;  // pollHistory用は全体最新を覚える
+  }
+  refreshList();
+  if (!mapPanel.classList.contains('hidden')) renderMap(await fetchPages());
+  if (!filesPanel.classList.contains('hidden')) refreshFilesList();
+}
+
+async function askPageTitle(parentLabel) {
+  const modal = document.getElementById('page-create-modal');
+  const input = document.getElementById('page-create-input');
+  const parentEl = document.getElementById('page-create-parent');
+  parentEl.textContent = parentLabel;
+  input.value = '';
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 0);
+  return new Promise(resolve => {
+    const ok = document.getElementById('page-create-ok');
+    const ng = document.getElementById('page-create-cancel');
+    const close = (val) => { ok.onclick = null; ng.onclick = null; input.onkeydown = null; modal.classList.add('hidden'); resolve(val); };
+    ok.onclick = () => close(input.value.trim());
+    ng.onclick = () => close(null);
+    input.onkeydown = (e) => {
+      if (e.key === 'Escape') { close(null); return; }
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); close(input.value.trim()); }
+    };
+  });
+}
+
+document.getElementById('new-child-page').addEventListener('click', async () => {
+  let parentTitle = currentPageId;
+  try {
+    const r = await fetch(SERVER + '/pages/' + currentPageId);
+    const p = await r.json();
+    parentTitle = p.title || currentPageId;
+  } catch (e) {}
+  const title = await askPageTitle('親ページ: ' + parentTitle);
+  if (!title) return;
+  const r = await fetch(SERVER + '/pages', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, parent_id: currentPageId})
+  });
+  const newPage = await r.json();
+  switchPage(newPage.id);
+});
+
+document.getElementById('new-root-page').addEventListener('click', async () => {
+  const title = await askPageTitle('親: なし (新しいルートページ)');
+  if (!title) return;
+  const r = await fetch(SERVER + '/pages', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, parent_id: null})
+  });
+  const newPage = await r.json();
+  viewingRootId = newPage.id;
+  switchPage(newPage.id);
+});
+
+document.getElementById('delete-tree').addEventListener('click', async () => {
+  const pages = await fetchPages();
+  const rootId = getRootId(currentPageId, pages);
+  if (!rootId) { showToast('⚠ ルートが特定できません', 3000); return; }
+  function collect(pid, out) {
+    out.push(pid);
+    pages.filter(p => p.parent_id === pid).forEach(c => collect(c.id, out));
+  }
+  const targets = [];
+  collect(rootId, targets);
+  const root = pages.find(p => p.id === rootId);
+  const ok = await askDeleteConfirm((root ? root.title : '') + `  (${targets.length}ページ全部)`);
+  if (!ok) return;
+  for (const id of targets) {
+    await fetch(SERVER + '/pages/' + id, { method: 'DELETE' });
+  }
+  const remaining = (await fetchPages()).filter(p => !p.parent_id);
+  if (remaining.length > 0) {
+    await switchPage(remaining[0].id);
+  } else {
+    showToast('全ルート削除済 — + ページ で作成してください', 4000);
+  }
+  renderMap(await fetchPages());
+});
+
+document.getElementById('open-map').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;  // await 後は currentTarget が null になるので保存
+  const pages = await fetchPages();
+  const roots = pages.filter(p => !p.parent_id);
+  const dropdown = document.getElementById('root-dropdown');
+  if (roots.length >= 2) {
+    // ▼ ドロップダウン (ルート切替)
+    if (!dropdown.classList.contains('hidden')) { dropdown.classList.add('hidden'); return; }
+    const currentRoot = getRootId(currentPageId, pages);
+    dropdown.innerHTML = roots.map(r =>
+      `<div class="dd-item${r.id === currentRoot ? ' current' : ''}" data-id="${r.id}">${escapeHtml(r.title)}</div>`
+    ).join('');
+    const rect = btn.getBoundingClientRect();
+    dropdown.style.top = (rect.bottom + 4) + 'px';
+    dropdown.style.left = rect.left + 'px';
+    dropdown.classList.remove('hidden');
+    dropdown.querySelectorAll('.dd-item').forEach(it => {
+      it.addEventListener('click', async () => {
+        dropdown.classList.add('hidden');
+        await switchPage(it.dataset.id);
+        filesPanel.classList.add('hidden');
+        mapPanel.classList.remove('hidden');
+        renderMap(await fetchPages());
+      });
+    });
+    return;
+  }
+  // ルートが1つだけ: 通常 toggle
+  mapPanel.classList.toggle('hidden');
+  if (!mapPanel.classList.contains('hidden')) {
+    filesPanel.classList.add('hidden');
+    renderMap(await fetchPages());
+  }
+});
+
+function getRootId(pid, pages) {
+  let p = pages.find(x => x.id === pid);
+  while (p && p.parent_id) {
+    const np = pages.find(x => x.id === p.parent_id);
+    if (!np) break;
+    p = np;
+  }
+  return p ? p.id : null;
+}
+
+function getSubtree(rootId, pages) {
+  const inTree = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    pages.forEach(p => {
+      if (p.parent_id && inTree.has(p.parent_id) && !inTree.has(p.id)) {
+        inTree.add(p.id); changed = true;
+      }
+    });
+  }
+  return pages.filter(p => inTree.has(p.id));
+}
+
+function renderMap(allPages) {
+  if (allPages.length === 0) { mapContent.innerHTML = '<p style="color:#888">ページがありません</p>'; return; }
+  // 現在ページのルートに属するサブツリーだけ表示
+  const rootId = getRootId(currentPageId, allPages);
+  const pages = rootId ? getSubtree(rootId, allPages) : allPages;
+  // タイトル更新
+  const root = allPages.find(p => p.id === rootId);
+  document.getElementById('map-title').textContent = 'ページマップ — ' + (root ? root.title : '') + ' (クリックで遷移)';
+  const levelByPage = {};
+  function lvl(pid) {
+    if (levelByPage[pid] !== undefined) return levelByPage[pid];
+    const p = pages.find(x => x.id === pid);
+    if (!p) return 0;
+    return levelByPage[pid] = (p.parent_id ? lvl(p.parent_id) + 1 : 0);
+  }
+  pages.forEach(p => lvl(p.id));
+  const byLvl = {};
+  pages.forEach(p => {
+    const l = levelByPage[p.id];
+    (byLvl[l] = byLvl[l] || []).push(p);
+  });
+  const maxLvl = Math.max(...Object.keys(byLvl).map(Number));
+  const w = 1100, hPerLvl = 90;
+  const positions = {};
+  for (let l = 0; l <= maxLvl; l++) {
+    const ps = byLvl[l] || [];
+    const step = w / (ps.length + 1);
+    ps.forEach((p, i) => { positions[p.id] = {x: step * (i+1), y: l * hPerLvl + 50}; });
+  }
+  let svg = `<svg viewBox="0 0 ${w} ${(maxLvl+1)*hPerLvl + 60}" xmlns="http://www.w3.org/2000/svg">`;
+  pages.forEach(p => {
+    if (p.parent_id) {
+      const a = positions[p.parent_id], b = positions[p.id];
+      if (a && b) svg += `<line x1="${a.x}" y1="${a.y+22}" x2="${b.x}" y2="${b.y-22}" stroke="#888" stroke-width="2"/>`;
+    }
+  });
+  pages.forEach(p => {
+    const pos = positions[p.id];
+    const isCurrent = p.id === currentPageId;
+    const fill = isCurrent ? '#2563eb' : '#fff';
+    const stroke = isCurrent ? '#1e40af' : '#222';
+    const tcolor = isCurrent ? '#fff' : '#222';
+    svg += `<g class="map-node" data-page="${p.id}" style="cursor:pointer">
+      <rect x="${pos.x-115}" y="${pos.y-22}" width="230" height="44" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+      <text x="${pos.x}" y="${pos.y+5}" text-anchor="middle" font-size="13" fill="${tcolor}" font-weight="${isCurrent?'700':'500'}">${escapeHtml(p.title)}${isCurrent?' ★':''}</text>
+    </g>`;
+  });
+  svg += '</svg>';
+  mapContent.innerHTML = svg;
+  mapContent.querySelectorAll('.map-node').forEach(el => {
+    el.addEventListener('click', () => { switchPage(el.dataset.page); mapPanel.classList.add('hidden'); });
+  });
+}
+
+// ===== ビジュアル化 (GPT-Image-2) =====
+function extractCanvasText() {
+  const texts = [];
+  canvasBody.querySelectorAll('text').forEach(t => {
+    const txt = (t.textContent || '').trim();
+    if (txt) texts.push(txt);
+  });
+  canvasBody.querySelectorAll('foreignObject').forEach(fo => {
+    const txt = (fo.textContent || '').replace(/\s+/g, ' ').trim();
+    if (txt) texts.push(txt);
+  });
+  return texts.map(t => '- ' + t).join('\n');
+}
+
+document.getElementById('visualize-page').addEventListener('click', async () => {
+  const modal = document.getElementById('visualize-modal');
+  document.getElementById('vis-canvas-text').value = extractCanvasText();
+  document.getElementById('vis-prompt').value = '';
+  // 参照画像 (このページに紐づく画像のみ)
+  let items = [];
+  try {
+    const r = await fetch(SERVER + '/file-registry?page_id=' + currentPageId);
+    items = await r.json();
+  } catch(e) {}
+  const images = items.filter(e => (e.type === 'image') || (e.mime && e.mime.startsWith('image/')));
+  const refsEl = document.getElementById('vis-ref-images');
+  if (images.length === 0) {
+    refsEl.innerHTML = '<div style="font-size:11px;color:#888;padding:8px;">このページに画像なし — 補足プロンプトだけで生成</div>';
+  } else {
+    refsEl.innerHTML = images.map(e => {
+      const href = e.source === 'url' ? e.path : SERVER + '/files/' + e.id;
+      return `<div class="vis-ref-thumb" data-id="${e.id}" title="${escapeHtml(e.name||'')}"><img src="${href}" onerror="this.style.opacity=0.3"/><div class="check">✓</div></div>`;
+    }).join('');
+    refsEl.querySelectorAll('.vis-ref-thumb').forEach(el => {
+      el.addEventListener('click', () => el.classList.toggle('selected'));
+    });
+  }
+  modal.classList.remove('hidden');
+});
+
+document.getElementById('vis-cancel').addEventListener('click', () => {
+  document.getElementById('visualize-modal').classList.add('hidden');
+});
+
+document.getElementById('vis-run').addEventListener('click', async () => {
+  const canvasText = document.getElementById('vis-canvas-text').value.trim();
+  const userPrompt = document.getElementById('vis-prompt').value.trim();
+  const size = document.getElementById('vis-size').value;
+  const refIds = [...document.querySelectorAll('#vis-ref-images .vis-ref-thumb.selected')].map(e => e.dataset.id);
+  if (!canvasText && !userPrompt) { showToast('⚠ 内容またはプロンプトを入れて', 3000); return; }
+  const fullPrompt =
+    (canvasText ? '【Canvas 内容】\n' + canvasText + '\n\n' : '') +
+    (userPrompt ? '【補足】\n' + userPrompt + '\n\n' : '') +
+    '上記の内容に沿った絵を作成してください。';
+
+  // モーダル閉じる + ファイルパネルを開く (mapパネルは閉じる)
+  document.getElementById('visualize-modal').classList.add('hidden');
+  filesPanel.classList.remove('hidden');
+  mapPanel.classList.add('hidden');
+
+  // 進行中タスクとして登録 (page_id に紐付き、ページ切替しても残る)
+  const taskId = 'vis-' + Date.now() + '-' + Math.random().toString(36).slice(2,6);
+  visualizingTasks.push({
+    id: taskId,
+    page_id: currentPageId,
+    summary: userPrompt ? '補足: ' + userPrompt.slice(0,60) : 'プロンプト: Canvas抽出',
+    size: size,
+    started_at: Date.now(),
+  });
+  await refreshFilesList();
+  showToast('✨ バックグラウンド生成中 (ページ切替しても続行)', 3500);
+
+  // 真バックグラウンド: POST → 即時 job_id 受領 → サーバ側スレッドで実行 → polling で完了検知
+  fetch(SERVER + '/visualize', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      page_id: currentPageId,
+      prompt: fullPrompt,
+      reference_file_ids: refIds,
+      size: size
+    })
+  })
+  .then(r => r.json())
+  .then(result => {
+    if (result.error || !result.job_id) {
+      visualizingTasks = visualizingTasks.filter(t => t.id !== taskId);
+      showToast('⚠ ' + (result.error || '依頼失敗'), 5000);
+      if (!filesPanel.classList.contains('hidden')) refreshFilesList();
+      return;
+    }
+    const task = visualizingTasks.find(t => t.id === taskId);
+    if (task) task.job_id = result.job_id;
+    startVisualizePolling();
+  })
+  .catch(err => {
+    visualizingTasks = visualizingTasks.filter(t => t.id !== taskId);
+    showToast('⚠ 失敗: ' + err.message, 5000);
+    if (!filesPanel.classList.contains('hidden')) refreshFilesList();
+  });
+});
+
+document.getElementById('delete-current-page').addEventListener('click', async () => {
+  const pages = await fetchPages();
+  const p = pages.find(x => x.id === currentPageId);
+  const ok = await askDeleteConfirm(p ? p.title : currentPageId);
+  if (!ok) return;
+  await fetch(SERVER + '/pages/' + currentPageId, { method: 'DELETE' });
+  const remaining = pages.filter(x => x.id !== currentPageId);
+  const fallback = (p && p.parent_id && remaining.find(x => x.id === p.parent_id)) ? p.parent_id : (remaining[0] ? remaining[0].id : null);
+  if (fallback) {
+    await switchPage(fallback);
+  } else {
+    showToast('全ページ削除済 — 子ページ作成してください', 4000);
+  }
+});
+
+// ルート切替ドロップダウン: 外側クリックで閉じる
+document.addEventListener('click', (e) => {
+  const dropdown = document.getElementById('root-dropdown');
+  if (!dropdown || dropdown.classList.contains('hidden')) return;
+  if (e.target.closest('#root-dropdown') || e.target.closest('#open-map')) return;
+  dropdown.classList.add('hidden');
+});
+
+// 切り抜き: ビューポート座標 → 元画像座標 への変換ヘルパー (preserveAspectRatio xMidYMid meet 想定)
+function viewToImageCoords(rx, ry, rw, rh, imgW, imgH) {
+  const VW = 1200, VH = 720;
+  const scale = Math.min(VW / imgW, VH / imgH);
+  const dispW = imgW * scale, dispH = imgH * scale;
+  const offsetX = (VW - dispW) / 2;
+  const offsetY = (VH - dispH) / 2;
+  let sx = (rx - offsetX) / scale;
+  let sy = (ry - offsetY) / scale;
+  let sw = rw / scale;
+  let sh = rh / scale;
+  sx = Math.max(0, Math.min(imgW, sx));
+  sy = Math.max(0, Math.min(imgH, sy));
+  sw = Math.max(1, Math.min(imgW - sx, sw));
+  sh = Math.max(1, Math.min(imgH - sy, sh));
+  return { sx, sy, sw, sh };
+}
+
+async function askCropConfirm(rx, ry, rw, rh) {
+  const imgEl = canvasBody.querySelector('image');
+  if (!imgEl) return false;
+  const href = imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href');
+  // プレビュー用に画像をロードして切り抜き範囲を描画
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  try {
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = href; });
+  } catch (e) { showToast('⚠ 画像読み込み失敗', 3000); return false; }
+  const { sx, sy, sw, sh } = viewToImageCoords(rx, ry, rw, rh, img.naturalWidth, img.naturalHeight);
+  const previewCanvas = document.getElementById('crop-preview');
+  previewCanvas.width = sw;
+  previewCanvas.height = sh;
+  const ctx = previewCanvas.getContext('2d');
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  document.getElementById('crop-info').textContent = `切り抜きサイズ: ${Math.round(sw)} × ${Math.round(sh)} px`;
+  const modal = document.getElementById('crop-confirm-modal');
+  modal.classList.remove('hidden');
+  // 結果を待つ
+  const ok = await new Promise(resolve => {
+    const yes = document.getElementById('crop-yes');
+    const no = document.getElementById('crop-no');
+    const close = (v) => { yes.onclick = null; no.onclick = null; modal.classList.add('hidden'); resolve(v); };
+    yes.onclick = () => close(true);
+    no.onclick = () => close(false);
+  });
+  // 元画像情報を保持して返す
+  if (ok) {
+    askCropConfirm._lastImg = img;
+    askCropConfirm._lastCoords = { sx, sy, sw, sh };
+  }
+  return ok;
+}
+
+async function performCrop(rx, ry, rw, rh) {
+  const img = askCropConfirm._lastImg;
+  const { sx, sy, sw, sh } = askCropConfirm._lastCoords || {};
+  if (!img || !sw || !sh) { showToast('⚠ 切り抜きデータなし', 3000); return; }
+  const canvas = document.createElement('canvas');
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+  if (!blob) { showToast('⚠ 切り抜き失敗', 3000); return; }
+  const fd = new FormData();
+  const fname = 'crop_' + Date.now() + '.jpg';
+  fd.append('file', blob, fname);
+  let entry;
+  try {
+    const r = await fetch(SERVER + '/files?page_id=' + currentPageId, { method: 'POST', body: fd });
+    entry = await r.json();
+  } catch (e) { showToast('⚠ アップロード失敗', 3000); return; }
+  if (!entry || entry.error) { showToast('⚠ ' + (entry && entry.error || '失敗'), 3000); return; }
+  await openFileOnCanvas(entry);
+  showToast('✂ 切り抜き完了 → 表示更新', 3000);
+}
+
+async function askDeleteConfirm(title, opts = {}) {
+  const { askText = '⚠ ページを削除しますか?', hint = '※ history も含めて削除されます。子ページは残りますがroot扱いになります。' } = opts;
+  const modal = document.getElementById('delete-confirm-modal');
+  document.getElementById('delete-ask').textContent = askText;
+  document.getElementById('delete-target-name').textContent = title || '';
+  document.getElementById('delete-hint').textContent = hint;
+  modal.classList.remove('hidden');
+  return new Promise(resolve => {
+    const yes = document.getElementById('delete-yes');
+    const no = document.getElementById('delete-no');
+    const close = (val) => { yes.onclick = null; no.onclick = null; modal.classList.add('hidden'); resolve(val); };
+    yes.onclick = () => close(true);
+    no.onclick = () => close(false);
+  });
+}
+
+// ===== 履歴 =====
+async function fetchHistory() {
+  try {
+    const r = await fetch(SERVER + '/history?page_id=' + currentPageId + '&ts=' + Date.now());
+    return await r.json();
+  } catch (e) { return []; }
+}
+function renderHistory(items) {
+  openHistoryBtn.textContent = '履歴 (' + items.length + ') ' + (historyPanel.classList.contains('hidden') ? '▾' : '▴');
+  historyList.innerHTML = '';
+  if (items.length === 0) { historyList.innerHTML = '<div style="color:#888;padding:8px">このページの履歴はありません</div>'; return; }
+  [...items].reverse().forEach(it => {
+    const e = document.createElement('div');
+    e.className = 'history-entry';
+    const isCurrent = it.id === currentHistoryId ? ' active' : '';
+    e.innerHTML = `
+      <div class="trigger">${escapeHtml(it.trigger || '(無題)')}</div>
+      <div class="meta">${new Date(it.timestamp).toLocaleString()}</div>
+      <button class="apply${isCurrent}" data-id="${it.id}">${isCurrent?'適用中':'これに戻す'}</button>
+      <button class="del" data-id="${it.id}">×</button>
+    `;
+    historyList.appendChild(e);
+  });
+  historyList.querySelectorAll('.apply').forEach(b => b.addEventListener('click', () => applyHistory(b.dataset.id)));
+  historyList.querySelectorAll('.del').forEach(b => b.addEventListener('click', () => deleteHistory(b.dataset.id)));
+}
+async function applyHistory(id) {
+  const r = await fetch(SERVER + '/history/' + id);
+  const data = await r.json();
+  canvasBody.innerHTML = data.body_svg;
+  currentHistoryId = id;
+  currentTriggerEl.textContent = '現在: ' + (data.trigger || '(無題)');
+  // body 切替時はペン/印を消す (印は body ごとに紐づくべき)
+  layer.innerHTML = '';
+  marks.length = 0;
+  document.querySelectorAll('.comment-box').forEach(b => b.remove());
+  // 画像表示中だけ「✂ 切り抜き」ボタン/option を表示、「✕ ページ削除」は逆に非表示 (画像はページ本体ではないので)
+  const isImageBody = /^\s*<image\b/.test(data.body_svg || '');
+  document.getElementById('tool-crop').classList.toggle('hidden', !isImageBody);
+  const cropOpt = document.getElementById('tool-select-crop');
+  if (cropOpt) cropOpt.hidden = !isImageBody;
+  document.getElementById('delete-current-page').style.display = isImageBody ? 'none' : '';
+  document.getElementById('visualize-page').style.display = isImageBody ? 'none' : '';
+  if (!isImageBody && tool === 'crop') setTool('pen');
+  refreshInfo();
+  refreshList();
+}
+async function deleteHistory(id) {
+  await fetch(SERVER + '/history/' + id, { method: 'DELETE' });
+  refreshList();
+}
+async function refreshList() {
+  const items = await fetchHistory();
+  renderHistory(items);
+}
+openHistoryBtn.addEventListener('click', () => {
+  historyPanel.classList.toggle('hidden');
+  refreshList();
+});
+
+// 履歴ポーリング (現ページ内の最新を検知して自動切替)
+async function pollHistory() {
+  const items = await fetchHistory();
+  if (items.length === 0) return;
+  const latest = items[items.length - 1];
+  if (latest.id !== lastSeenLatestId) {
+    if (currentHistoryId === lastSeenLatestId || currentHistoryId === null) {
+      await applyHistory(latest.id);
+    }
+    lastSeenLatestId = latest.id;
+  }
+  if (!historyPanel.classList.contains('hidden')) renderHistory(items);
+}
+setInterval(pollHistory, 2000);
+
+// サーバの current_page をポーリング → 変更されたら自動遷移
+async function pollCurrentPage() {
+  try {
+    const r = await fetch(SERVER + '/current-page?ts=' + Date.now());
+    const cur = await r.json();
+    if (cur.page_id && cur.page_id !== currentPageId) {
+      await switchPage(cur.page_id, false);  // POSTせず内部だけ更新
+    }
+  } catch (e) {}
+}
+setInterval(pollCurrentPage, 1500);
+
+// ===== ファイル DnD + プレビュー + 一覧 =====
+const dropOverlay = document.getElementById('drop-overlay');
+const confirmModal = document.getElementById('confirm-modal');
+const confirmPreview = document.getElementById('confirm-preview');
+const confirmName = document.getElementById('confirm-name');
+const filesPanel = document.getElementById('files-panel');
+const filesList = document.getElementById('files-list');
+const openFilesBtn = document.getElementById('open-files');
+
+function dragHasFileLike(dt) {
+  if (!dt || !dt.types) return false;
+  return [...dt.types].some(t => t === 'Files' || t === 'text/uri-list' || t === 'text/plain');
+}
+let dragDepth = 0;
+document.addEventListener('dragenter', e => {
+  if (!dragHasFileLike(e.dataTransfer)) return;
+  e.preventDefault();
+  dragDepth++;
+  dropOverlay.classList.remove('hidden');
+});
+document.addEventListener('dragover', e => {
+  if (!dragHasFileLike(e.dataTransfer)) return;
+  e.preventDefault();
+});
+document.addEventListener('dragleave', () => {
+  dragDepth--;
+  if (dragDepth <= 0) { dragDepth = 0; dropOverlay.classList.add('hidden'); }
+});
+document.addEventListener('drop', async e => {
+  if (!dragHasFileLike(e.dataTransfer)) return;
+  // モーダル内へのドロップは無視 (誤登録防止)
+  if (e.target.closest && e.target.closest('.confirm-modal')) { e.preventDefault(); return; }
+  e.preventDefault();
+  dragDepth = 0;
+  dropOverlay.classList.add('hidden');
+  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    const file = e.dataTransfer.files[0];
+    if (file.type.startsWith('image/')) {
+      handleFileDrop(file);
+    } else {
+      handleNonImageDrop(file);
+    }
+  } else {
+    const url = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').trim();
+    if (/^https?:\/\//.test(url)) handleUrlDrop(url);
+  }
+});
+
+function askOpenOnCanvas(previewSrc, nameText) {
+  confirmPreview.src = previewSrc || '';
+  confirmPreview.classList.toggle('hidden', !previewSrc);
+  confirmName.textContent = nameText;
+  confirmModal.classList.remove('hidden');
+  return new Promise(resolve => {
+    const yes = document.getElementById('confirm-yes');
+    const no  = document.getElementById('confirm-no');
+    const cleanup = () => { yes.onclick = null; no.onclick = null; confirmModal.classList.add('hidden'); };
+    yes.onclick = () => { cleanup(); resolve(true); };
+    no.onclick  = () => { cleanup(); resolve(false); };
+  });
+}
+
+function fileExtIcon(name) {
+  const m = (name || '').match(/\.([a-z0-9]+)$/i);
+  const ext = m ? m[1].toLowerCase() : '';
+  const map = {
+    pdf:'📕', doc:'📘', docx:'📘', txt:'📄', md:'📝',
+    xls:'📗', xlsx:'📗', csv:'📊',
+    ppt:'📙', pptx:'📙',
+    zip:'📦', rar:'📦', '7z':'📦', tar:'📦', gz:'📦',
+    mp3:'🎵', wav:'🎵', m4a:'🎵', aac:'🎵',
+    mp4:'🎬', mov:'🎬', avi:'🎬', mkv:'🎬',
+    json:'⚙️', xml:'⚙️', yaml:'⚙️', yml:'⚙️',
+    js:'📜', ts:'📜', py:'📜', html:'📜', css:'📜', go:'📜', rs:'📜',
+  };
+  return { icon: map[ext] || '📎', ext: ext || 'file' };
+}
+
+async function askLinkToPage(file) {
+  const { icon } = fileExtIcon(file.name);
+  // 既存の confirm-modal を流用 (プレビューは非表示、テキストだけで確認)
+  confirmPreview.classList.add('hidden');
+  confirmName.textContent = `${icon} ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+  // ask 文言を一時的に書き換え
+  const askEl = confirmModal.querySelector('.ask');
+  const orig = askEl.textContent;
+  askEl.textContent = 'このファイルをページに紐づけますか?';
+  // ボタン文言も
+  const yesBtn = document.getElementById('confirm-yes');
+  const noBtn = document.getElementById('confirm-no');
+  const yesOrig = yesBtn.textContent, noOrig = noBtn.textContent;
+  yesBtn.textContent = 'YES (紐づけ)';
+  noBtn.textContent = 'NO (何もしない)';
+  confirmModal.classList.remove('hidden');
+  const ok = await new Promise(resolve => {
+    const cleanup = (v) => { yesBtn.onclick = null; noBtn.onclick = null; confirmModal.classList.add('hidden'); resolve(v); };
+    yesBtn.onclick = () => cleanup(true);
+    noBtn.onclick = () => cleanup(false);
+  });
+  // 元に戻す
+  askEl.textContent = orig;
+  yesBtn.textContent = yesOrig;
+  noBtn.textContent = noOrig;
+  return ok;
+}
+
+async function handleNonImageDrop(file) {
+  const ok = await askLinkToPage(file);
+  if (!ok) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  let entry;
+  try {
+    const r = await fetch(SERVER + '/files?page_id=' + currentPageId, { method: 'POST', body: fd });
+    entry = await r.json();
+  } catch (err) { showToast('⚠ アップロード失敗', 3000); return; }
+  if (entry.error) { showToast('⚠ ' + entry.error, 3000); return; }
+  showToast('📎 ファイル紐づけ完了 (Canvasでは開かず保存のみ)', 3500);
+}
+
+async function handleFileDrop(file) {
+  const blobUrl = URL.createObjectURL(file);
+  const choice = await askOpenOnCanvas(blobUrl, `📷 ${file.name} (${(file.size/1024).toFixed(1)} KB)`);
+  const fd = new FormData();
+  fd.append('file', file);
+  let entry;
+  try {
+    const r = await fetch(SERVER + '/files?page_id=' + currentPageId, { method: 'POST', body: fd });
+    entry = await r.json();
+  } catch (err) { showToast('⚠ アップロード失敗', 3000); return; }
+  if (entry.error) { showToast('⚠ ' + entry.error, 3000); return; }
+  if (choice) { await openFileOnCanvas(entry); showToast('💾 保存 + Canvasで開いた', 3500); }
+  else        { showToast('💾 ファイル保存だけ (一覧から再表示できる)', 3500); }
+}
+
+async function handleUrlDrop(url) {
+  const choice = await askOpenOnCanvas(url, `🔗 ${url}`);
+  let entry;
+  try {
+    const r = await fetch(SERVER + '/file-registry', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({type:'image', source:'url', path:url, name:url, mime:'image/*', page_id: currentPageId})
+    });
+    entry = await r.json();
+  } catch (err) { showToast('⚠ 登録失敗', 3000); return; }
+  if (choice) { await openFileOnCanvas(entry); showToast('🔗 URL登録 + Canvasで開いた', 3500); }
+  else        { showToast('🔗 URL登録だけ (一覧から再表示できる)', 3500); }
+}
+
+// 画像を Canvas に表示: body_svg を画像SVGに置換 → POST /history → 即座に applyHistory
+async function openFileOnCanvas(entry) {
+  const href = entry.source === 'url' ? entry.path : SERVER + '/files/' + entry.id;
+  const escName = escapeHtml(entry.name || '');
+  const body_svg = `<image href="${href}" x="0" y="0" width="1200" height="720" preserveAspectRatio="xMidYMid meet"/>` +
+    `<text x="600" y="745" text-anchor="middle" font-size="11" fill="#888">📷 ${escName}</text>`;
+  const r = await fetch(SERVER + '/history', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ page_id: currentPageId, trigger: '📷 画像表示: ' + (entry.name || ''), label: '画像', body_svg })
+  });
+  const meta = await r.json();
+  if (meta && meta.id) {
+    await applyHistory(meta.id);
+    lastSeenLatestId = meta.id;
+  }
+}
+
+// 進行中ビジュアル化タスクを page_id 別に保持 (ページ切替・refresh しても消さない)
+let visualizingTasks = [];
+let visualizePollTimer = null;
+
+function startVisualizePolling() {
+  if (visualizePollTimer) return;
+  visualizePollTimer = setInterval(async () => {
+    if (visualizingTasks.length === 0) {
+      clearInterval(visualizePollTimer); visualizePollTimer = null; return;
+    }
+    let anyChanged = false;
+    for (const t of visualizingTasks.slice()) {
+      if (!t.job_id) continue;
+      try {
+        const r = await fetch(SERVER + '/visualize/jobs/' + t.job_id + '?ts=' + Date.now());
+        if (!r.ok) continue;
+        const job = await r.json();
+        if (job.status === 'done') {
+          visualizingTasks = visualizingTasks.filter(x => x.id !== t.id);
+          showToast('✨ ビジュアル化完了 (page=' + (t.page_id||'') + ')', 4000);
+          anyChanged = true;
+        } else if (job.status === 'error') {
+          visualizingTasks = visualizingTasks.filter(x => x.id !== t.id);
+          showToast('⚠ ビジュアル化失敗: ' + (job.error || '').slice(0,200), 6000);
+          anyChanged = true;
+        }
+      } catch (e) {}
+    }
+    if (anyChanged && !filesPanel.classList.contains('hidden')) refreshFilesList();
+  }, 3000);
+}
+
+async function restoreVisualizingTasks() {
+  try {
+    const r = await fetch(SERVER + '/visualize/jobs?active=1&ts=' + Date.now());
+    const jobs = await r.json();
+    if (!Array.isArray(jobs)) return;
+    for (const j of jobs) {
+      if (visualizingTasks.find(t => t.job_id === j.id)) continue;
+      visualizingTasks.push({
+        id: 'restored-' + j.id,
+        job_id: j.id,
+        page_id: j.page_id,
+        summary: j.summary || '',
+        size: j.size || '',
+        started_at: j.started_at || Date.now(),
+      });
+    }
+    if (visualizingTasks.length > 0) startVisualizePolling();
+  } catch (e) {}
+}
+
+function renderVisualizingTasks() {
+  const active = visualizingTasks.filter(t => t.page_id === currentPageId);
+  if (active.length === 0) return '';
+  return active.map(t => {
+    const elapsed = Math.round((Date.now() - t.started_at) / 1000);
+    return `<div class="file-entry" style="background:#faf5ff;">` +
+      `<div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:22px;background:#ede9fe;border:2px dashed #7c3aed;color:#7c3aed;">✨</div>` +
+      `<div class="info"><div class="name" style="color:#7c3aed;">⏳ ビジュアル化 生成中... (${elapsed}秒経過)</div>` +
+      `<div class="meta">${escapeHtml(t.summary || '')} / size: ${escapeHtml(t.size || '')}</div></div></div>`;
+  }).join('');
+}
+
+// 進行中タスクの経過時間を1秒ごとに更新
+setInterval(() => {
+  if (visualizingTasks.length === 0) return;
+  if (filesPanel.classList.contains('hidden')) return;
+  refreshFilesList();
+}, 1000);
+
+async function refreshFilesList() {
+  try {
+    const r = await fetch(SERVER + '/file-registry?page_id=' + currentPageId + '&ts=' + Date.now());
+    const items = await r.json();
+    const tasksHtml = renderVisualizingTasks();
+    if (items.length === 0 && !tasksHtml) {
+      filesList.innerHTML = '<div style="font-size:12px;color:#888;padding:8px 4px;">このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け</div>';
+      return;
+    }
+    filesList.innerHTML = tasksHtml + (items.length === 0 ? ''
+      : items.slice().reverse().map(e => {
+          const href = e.source === 'url' ? e.path : SERVER + '/files/' + e.id;
+          const dt = new Date(e.opened_at || Date.now());
+          const date = dt.toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+          const sizeStr = e.size ? `${(e.size/1024).toFixed(1)} KB` : (e.source === 'url' ? 'URL' : '');
+          const isImage = (e.type === 'image') || (e.mime && e.mime.startsWith('image/'));
+          const { icon, ext } = fileExtIcon(e.name);
+          const thumb = isImage
+            ? `<img class="thumb" src="${href}" onerror="this.style.opacity=0.3"/>`
+            : `<div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:24px;flex-direction:column;line-height:1;"><div>${icon}</div><div style="font-size:9px;color:#888;margin-top:2px;">${escapeHtml(ext)}</div></div>`;
+          const primaryBtn = isImage
+            ? `<button class="open" data-id="${e.id}">Canvasで開く</button>`
+            : `<button class="download" data-id="${e.id}">ダウンロード</button>`;
+          const copyBtn = `<button class="copy-path" data-path="${escapeHtml(e.path||'')}">パスをコピー</button>`;
+          return `<div class="file-entry">${thumb}` +
+            `<div class="info"><div class="name">${escapeHtml(e.name || '')}</div>` +
+            `<div class="meta">${e.source} / ${sizeStr} / ${date}</div></div>` +
+            primaryBtn + copyBtn +
+            `<button class="del" data-id="${e.id}">削除</button></div>`;
+        }).join(''));
+  } catch (e) {}
+}
+
+filesList.addEventListener('click', async e => {
+  const open = e.target.closest('.open');
+  const dl = e.target.closest('.download');
+  const copy = e.target.closest('.copy-path');
+  const del = e.target.closest('.del');
+  if (open) {
+    const id = open.dataset.id;
+    const r = await fetch(SERVER + '/file-registry');
+    const items = await r.json();
+    const entry = items.find(x => x.id === id);
+    if (entry) await openFileOnCanvas(entry);
+    return;
+  }
+  if (dl) {
+    const id = dl.dataset.id;
+    const r = await fetch(SERVER + '/file-registry');
+    const items = await r.json();
+    const entry = items.find(x => x.id === id);
+    if (!entry) return;
+    const href = entry.source === 'url' ? entry.path : SERVER + '/files/' + entry.id;
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = entry.name || '';
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('⬇ ダウンロード開始', 2500);
+    return;
+  }
+  if (copy) {
+    const path = copy.dataset.path;
+    const ok = await copyToClipboard(path);
+    showToast(ok ? '📋 パスコピー OK / チャットに貼って俺に渡して' : '⚠ コピー失敗 / パス: ' + path, 4000);
+    return;
+  }
+  if (del) {
+    const id = del.dataset.id;
+    const r = await fetch(SERVER + '/file-registry');
+    const items = await r.json();
+    const entry = items.find(x => x.id === id);
+    const ok = await askDeleteConfirm(entry ? entry.name : 'このファイル', {
+      askText: '⚠ ファイルを削除しますか?',
+      hint: '※ registry とローカル本体の両方を削除します。'
+    });
+    if (!ok) return;
+    await fetch(SERVER + '/file-registry/' + id, { method: 'DELETE' });
+    refreshFilesList();
+  }
+});
+
+openFilesBtn.addEventListener('click', () => {
+  filesPanel.classList.toggle('hidden');
+  if (!filesPanel.classList.contains('hidden')) {
+    mapPanel.classList.add('hidden');  // 相互排他
+    refreshFilesList();
+  }
+});
+
+// 初期化
+async function init() {
+  // サーバから現在ページを取得 (なければ p2 デフォルト)
+  try {
+    const r = await fetch(SERVER + '/current-page');
+    const cur = await r.json();
+    if (cur.page_id) currentPageId = cur.page_id;
+  } catch (e) {}
+  await refreshPageBar();
+  const items = await fetchHistory();
+  if (items.length === 0) {
+    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">このページにはまだCanvasがありません</text>';
+    currentTriggerEl.textContent = '現在ページ: (空)';
+  } else {
+    const latest = items[items.length - 1];
+    await applyHistory(latest.id);
+    lastSeenLatestId = latest.id;
+  }
+  refreshList();
+  // 進行中ビジュアル化ジョブを復元 (サーバ側でスレッドが走り続けてる)
+  restoreVisualizingTasks();
+}
+init();
+refreshInfo();
+</script>
+</body>
+</html>

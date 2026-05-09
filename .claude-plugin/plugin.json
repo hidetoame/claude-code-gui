@@ -1,0 +1,13 @@
+{
+  "name": "claude-code-gui",
+  "version": "0.1.0",
+  "description": "GUI for Claude Code — beyond text dialogue with figures, pen, and motion. A multimodal canvas for AI conversation.",
+  "author": {
+    "name": "Hideto Amemiya",
+    "url": "https://github.com/hidetoame"
+  },
+  "homepage": "https://github.com/hidetoame/claude-code-gui",
+  "repository": "https://github.com/hidetoame/claude-code-gui",
+  "license": "MIT",
+  "keywords": ["canvas", "gui", "multimodal", "dialogue", "drawing", "visualization"]
+}
