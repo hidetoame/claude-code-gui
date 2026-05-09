@@ -184,51 +184,55 @@
 <div id="wrap">
   <!-- ページバー -->
   <div class="page-bar">
-    <span class="breadcrumb" id="breadcrumb">📒 ノート</span>
+    <span class="breadcrumb" id="breadcrumb"></span>
     <span class="children" id="children"></span>
     <span class="spacer"></span>
-    <button id="new-root-page">+ ページ</button>
-    <button id="open-map">🗺 ページマップ</button>
-    <button id="open-files">📎 ファイル</button>
+    <button id="new-root-page" data-i18n="header.add_page">+ ページ</button>
+    <button id="open-map" data-i18n="header.map">🗺 ページマップ</button>
+    <button id="open-files" data-i18n="header.files">📎 ファイル</button>
+    <select id="lang-select" style="font-size:11px;padding:3px 6px;border:1px solid #ccc;border-radius:6px;background:#fff;margin-left:6px;">
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
   </div>
 
   <!-- ファイル一覧パネル -->
   <div id="files-panel" class="hidden">
-    <h4>📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
+    <h4 data-i18n="files.title">📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
     <div id="files-list"></div>
   </div>
 
   <!-- ドロップオーバーレイ -->
   <div class="drop-overlay hidden" id="drop-overlay">
-    <div class="drop-overlay-text">📷 画像をドロップ</div>
+    <div class="drop-overlay-text" data-i18n="drop.text">📷 画像をドロップ</div>
   </div>
 
   <!-- ビジュアル化モーダル -->
   <div class="confirm-modal hidden" id="visualize-modal">
     <div class="confirm-card" style="max-width:600px;width:90%;">
-      <div class="ask">✨ GPT-Image-2 でビジュアル化</div>
+      <div class="ask" data-i18n="viz.title">✨ GPT-Image-2 でビジュアル化</div>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:8px;margin-bottom:4px;">📝 このページから抽出 (編集可) <span style="font-weight:400;color:#888;">※ Claudeが親系譜の文脈と関連ファイルも自動で補完</span></div>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:8px;margin-bottom:4px;"><span data-i18n="viz.canvas_text_label">📝 このページから抽出 (編集可)</span> <span style="font-weight:400;color:#888;" data-i18n="viz.canvas_text_note">※ Claudeが親系譜の文脈と関連ファイルも自動で補完</span></div>
       <textarea id="vis-canvas-text" style="width:100%;min-height:90px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:11px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">🖼 参照画像 (このページから複数選択可)</div>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;" data-i18n="viz.refs_label">🖼 参照画像 (このページから複数選択可)</div>
       <div id="vis-ref-images" style="display:flex;gap:6px;flex-wrap:wrap;max-height:160px;overflow-y:auto;padding:4px;border:1px solid #eee;border-radius:6px;background:#fafafa;"></div>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">💬 補足プロンプト</div>
-      <textarea id="vis-prompt" placeholder="例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ..." style="width:100%;min-height:50px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;" data-i18n="viz.prompt_label">💬 補足プロンプト</div>
+      <textarea id="vis-prompt" data-i18n-placeholder="viz.prompt_placeholder" placeholder="例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ..." style="width:100%;min-height:50px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
 
       <div style="font-size:11px;color:#666;margin-top:8px;display:flex;gap:10px;align-items:center;">
-        <span>サイズ:</span>
+        <span data-i18n="viz.size_label">サイズ:</span>
         <select id="vis-size" style="font-size:11px;padding:3px 6px;border:1px solid #ccc;border-radius:4px;">
-          <option value="1024x1024">1024×1024 (正方形)</option>
-          <option value="1536x1024">1536×1024 (横長)</option>
-          <option value="1024x1536">1024×1536 (縦長)</option>
+          <option value="1024x1024" data-i18n="viz.size.square">1024×1024 (正方形)</option>
+          <option value="1536x1024" data-i18n="viz.size.landscape">1536×1024 (横長)</option>
+          <option value="1024x1536" data-i18n="viz.size.portrait">1024×1536 (縦長)</option>
         </select>
       </div>
 
       <div class="btns" style="margin-top:14px;">
-        <button class="no" id="vis-cancel">取消</button>
-        <button class="yes" id="vis-run" style="background:#7c3aed;border-color:#7c3aed;">✨ 実行</button>
+        <button class="no" id="vis-cancel" data-i18n="cancel">取消</button>
+        <button class="yes" id="vis-run" style="background:#7c3aed;border-color:#7c3aed;" data-i18n="viz.run">✨ 実行</button>
       </div>
     </div>
   </div>
@@ -236,12 +240,12 @@
   <!-- 切り抜き確認モーダル -->
   <div class="confirm-modal hidden" id="crop-confirm-modal">
     <div class="confirm-card">
-      <div class="ask">✂ この範囲で切り抜く?</div>
+      <div class="ask" data-i18n="crop.title">✂ この範囲で切り抜く?</div>
       <canvas id="crop-preview" style="display:block;max-width:100%;max-height:280px;border-radius:8px;margin-bottom:12px;background:#000;"></canvas>
       <div class="name" id="crop-info"></div>
       <div class="btns">
-        <button class="no" id="crop-no">取消</button>
-        <button class="yes" id="crop-yes">切り抜く (元画像を上書き)</button>
+        <button class="no" id="crop-no" data-i18n="cancel">取消</button>
+        <button class="yes" id="crop-yes" data-i18n="crop.run">切り抜く (元画像を上書き)</button>
       </div>
     </div>
   </div>
@@ -252,12 +256,12 @@
   <!-- 削除確認モーダル (汎用) -->
   <div class="confirm-modal hidden" id="delete-confirm-modal">
     <div class="confirm-card">
-      <div class="ask" id="delete-ask">⚠ 削除しますか?</div>
+      <div class="ask" id="delete-ask" data-i18n="delete.confirm_default">⚠ 削除しますか?</div>
       <div class="name" id="delete-target-name"></div>
       <div style="font-size:11px;color:#888;margin-bottom:14px;" id="delete-hint"></div>
       <div class="btns">
-        <button class="no" id="delete-no">取消</button>
-        <button class="yes" id="delete-yes" style="background:#dc2626;border-color:#dc2626;">削除する</button>
+        <button class="no" id="delete-no" data-i18n="cancel">取消</button>
+        <button class="yes" id="delete-yes" style="background:#dc2626;border-color:#dc2626;" data-i18n="delete_btn">削除する</button>
       </div>
     </div>
   </div>
@@ -265,12 +269,12 @@
   <!-- 子ページ作成モーダル -->
   <div class="confirm-modal hidden" id="page-create-modal">
     <div class="confirm-card">
-      <div class="ask">+ 子ページを作成</div>
+      <div class="ask" data-i18n="page_create.title">+ 子ページを作成</div>
       <div class="name" id="page-create-parent"></div>
-      <input type="text" id="page-create-input" placeholder="ページのタイトル" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;box-sizing:border-box;margin-bottom:12px;outline:none;"/>
+      <input type="text" id="page-create-input" data-i18n-placeholder="page_create.placeholder" placeholder="ページのタイトル" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;box-sizing:border-box;margin-bottom:12px;outline:none;"/>
       <div class="btns">
-        <button class="no" id="page-create-cancel">取消</button>
-        <button class="yes" id="page-create-ok">作成</button>
+        <button class="no" id="page-create-cancel" data-i18n="cancel">取消</button>
+        <button class="yes" id="page-create-ok" data-i18n="create">作成</button>
       </div>
     </div>
   </div>
@@ -280,10 +284,10 @@
     <div class="confirm-card">
       <img class="preview hidden" id="confirm-preview"/>
       <div class="name" id="confirm-name"></div>
-      <div class="ask">Canvas で開きますか?</div>
+      <div class="ask" data-i18n="confirm.open_in_canvas">Canvas で開きますか?</div>
       <div class="btns">
-        <button class="no" id="confirm-no">NO (保存だけ)</button>
-        <button class="yes" id="confirm-yes">YES (Canvasで開く)</button>
+        <button class="no" id="confirm-no" data-i18n="confirm.no_save_only">NO (保存だけ)</button>
+        <button class="yes" id="confirm-yes" data-i18n="confirm.yes_open">YES (Canvasで開く)</button>
       </div>
     </div>
   </div>
@@ -291,10 +295,10 @@
   <!-- マップ -->
   <div id="map-panel" class="hidden">
     <div class="map-header">
-      <h4 id="map-title">ページマップ — クリックで遷移</h4>
+      <h4 id="map-title" data-i18n="map.title">ページマップ — クリックで遷移</h4>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button id="new-child-page">+ 子ページ</button>
-        <button id="delete-tree" style="border:1px solid #dc2626;color:#dc2626;background:#fff;font-weight:600;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer;">✕ ページ全体削除</button>
+        <button id="new-child-page" data-i18n="map.btn.add_child">+ 子ページ</button>
+        <button id="delete-tree" style="border:1px solid #dc2626;color:#dc2626;background:#fff;font-weight:600;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer;" data-i18n="map.btn.delete_tree">✕ ページ全体削除</button>
       </div>
     </div>
     <div id="map-content"></div>
@@ -302,38 +306,38 @@
 
   <!-- ツールバー -->
   <div class="bar">
-    <span style="font-size:12px;color:#666">ツール</span>
+    <span style="font-size:12px;color:#666" data-i18n="tool.label">ツール</span>
     <span class="tool-btns" id="tool-btns">
-      <button data-tool="pen" class="active">✏️ ペン</button>
-      <button data-tool="circle">○ 丸</button>
-      <button data-tool="rect">□ 矩形</button>
-      <button data-tool="path">📐 パス</button>
-      <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;">✂ 切り抜き</button>
+      <button data-tool="pen" class="active" data-i18n="tool.pen">✏️ ペン</button>
+      <button data-tool="circle" data-i18n="tool.circle">○ 丸</button>
+      <button data-tool="rect" data-i18n="tool.rect">□ 矩形</button>
+      <button data-tool="path" data-i18n="tool.path">📐 パス</button>
+      <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;" data-i18n="tool.crop">✂ 切り抜き</button>
     </span>
     <select id="tool-select" class="tool-select-mobile">
-      <option value="pen">✏️ ペン</option>
-      <option value="circle">○ 丸</option>
-      <option value="rect">□ 矩形</option>
-      <option value="path">📐 パス</option>
-      <option value="crop" id="tool-select-crop" hidden>✂ 切り抜き</option>
+      <option value="pen" data-i18n="tool.pen">✏️ ペン</option>
+      <option value="circle" data-i18n="tool.circle">○ 丸</option>
+      <option value="rect" data-i18n="tool.rect">□ 矩形</option>
+      <option value="path" data-i18n="tool.path">📐 パス</option>
+      <option value="crop" id="tool-select-crop" hidden data-i18n="tool.crop">✂ 切り抜き</option>
     </select>
     <span class="sep"></span>
-    <span class="hint" id="tool-hint">ペン: ドラッグでなぞって描く</span>
+    <span class="hint" id="tool-hint" data-i18n="hint.pen">ペン: ドラッグでなぞって描く</span>
     <span class="sep"></span>
-    <button id="clear">全消し</button>
+    <button id="clear" data-i18n="tool.clear">全消し</button>
     <span class="sep"></span>
-    <button id="toggle-user" class="toggle user on">●USER 表示</button>
-    <button id="toggle-claude" class="toggle claude on">●Claude 表示</button>
+    <button id="toggle-user" class="toggle user on" data-i18n="tool.user_on">●USER 表示</button>
+    <button id="toggle-claude" class="toggle claude on" data-i18n="tool.claude_on">●Claude 表示</button>
     <span id="status" style="margin-left:auto;color:#888"></span>
-    <button id="visualize-page" title="このページの内容を GPT-Image-2 でビジュアル化" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
-    <button id="delete-current-page" title="現在のページを削除" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;">✕ ページ削除</button>
+    <button id="visualize-page" data-i18n-title="tool.visualize_title" data-i18n="tool.visualize" title="このページの内容を GPT-Image-2 でビジュアル化" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
+    <button id="delete-current-page" data-i18n-title="tool.delete_page_title" data-i18n="tool.delete_page" title="現在のページを削除" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;">✕ ページ削除</button>
   </div>
 
   <!-- Canvas -->
   <svg id="canvas" class="tool-pen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760">
     <rect width="1200" height="760" fill="#fafaf7"/>
     <g id="canvas-body">
-      <text x="600" y="380" text-anchor="middle" font-size="18" fill="#888">読み込み中...</text>
+      <text x="600" y="380" text-anchor="middle" font-size="18" fill="#888" data-i18n="canvas.loading">読み込み中...</text>
     </g>
     <g id="marks-layer"></g>
     <g id="claude-marks-layer"></g>
@@ -341,21 +345,255 @@
     <g id="preview-layer"></g>
   </svg>
 
-  <div id="marks-info">同期待ち...</div>
+  <div id="marks-info" data-i18n="sync.waiting">同期待ち...</div>
 
   <!-- 下部 -->
   <div class="bottom-bar">
-    <span id="current-trigger">現在: 読み込み中…</span>
-    <button id="open-history">履歴 (0) ▾</button>
+    <span id="current-trigger"></span>
+    <button id="open-history"></button>
   </div>
   <div id="history-panel" class="hidden">
-    <h4>会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。</h4>
+    <h4 data-i18n="history.title">会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。</h4>
     <div id="history-list"></div>
   </div>
 </div>
 
 <script>
 const SERVER = window.location.origin;  // server-served なので相対参照
+
+// ===== i18n =====
+const I18N = {
+  ja: {
+    'header.notebook': '📒 ノート',
+    'header.add_page': '+ ページ',
+    'header.map': '🗺 ページマップ',
+    'header.map_dropdown': '🗺 ページマップ ▼',
+    'header.files': '📎 ファイル',
+    'tool.label': 'ツール',
+    'tool.pen': '✏️ ペン',
+    'tool.circle': '○ 丸',
+    'tool.rect': '□ 矩形',
+    'tool.path': '📐 パス',
+    'tool.crop': '✂ 切り抜き',
+    'tool.clear': '全消し',
+    'tool.user_on': '●USER 表示',
+    'tool.user_off': '○USER 非表示',
+    'tool.claude_on': '●Claude 表示',
+    'tool.claude_off': '○Claude 非表示',
+    'tool.visualize': '✨ ビジュアル化',
+    'tool.delete_page': '✕ ページ削除',
+    'tool.visualize_title': 'このページの内容を GPT-Image-2 でビジュアル化',
+    'tool.delete_page_title': '現在のページを削除',
+    'hint.pen': 'ペン: ドラッグでなぞって描く',
+    'hint.circle': '丸: 中心からドラッグして半径',
+    'hint.rect': '矩形: 角からドラッグしてサイズ決定',
+    'hint.path': 'パス: クリックで頂点 → ダブルクリック / 始点クリックで閉じる / Esc取消',
+    'hint.crop': '切り抜き: ドラッグで範囲指定 → 確認 → 元画像をその範囲で置換',
+    'files.title': '📎 ファイル — このページに紐づいたもの (画像/その他/URL)',
+    'files.empty': 'このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け',
+    'files.btn.open': 'Canvasで開く',
+    'files.btn.download': 'ダウンロード',
+    'files.btn.copy_path': 'パスをコピー',
+    'files.btn.delete': '削除',
+    'drop.text': '📷 画像をドロップ',
+    'confirm.open_in_canvas': 'Canvas で開きますか?',
+    'confirm.yes_open': 'YES (Canvasで開く)',
+    'confirm.no_save_only': 'NO (保存だけ)',
+    'confirm.link_to_page': 'このファイルをページに紐づけますか?',
+    'confirm.yes_link': 'YES (紐づけ)',
+    'confirm.no_nothing': 'NO (何もしない)',
+    'cancel': '取消',
+    'create': '作成',
+    'delete_btn': '削除する',
+    'viz.title': '✨ GPT-Image-2 でビジュアル化',
+    'viz.canvas_text_label': '📝 このページから抽出 (編集可)',
+    'viz.canvas_text_note': '※ Claudeが親系譜の文脈と関連ファイルも自動で補完',
+    'viz.refs_label': '🖼 参照画像 (このページから複数選択可)',
+    'viz.refs_empty': 'このページに画像なし — 補足プロンプトだけで生成',
+    'viz.prompt_label': '💬 補足プロンプト',
+    'viz.prompt_placeholder': '例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ...',
+    'viz.size_label': 'サイズ:',
+    'viz.size.square': '1024×1024 (正方形)',
+    'viz.size.landscape': '1536×1024 (横長)',
+    'viz.size.portrait': '1024×1536 (縦長)',
+    'viz.run': '✨ 実行',
+    'viz.bg_running': '✨ バックグラウンド生成中 (ページ切替しても続行)',
+    'viz.in_progress': '⏳ ビジュアル化 生成中...',
+    'viz.elapsed': '秒経過',
+    'viz.done': '✨ ビジュアル化完了',
+    'viz.failed': '⚠ ビジュアル化失敗',
+    'viz.note_empty': '⚠ 内容またはプロンプトを入れて',
+    'crop.title': '✂ この範囲で切り抜く?',
+    'crop.run': '切り抜く (元画像を上書き)',
+    'crop.size': '切り抜きサイズ',
+    'crop.done': '✂ 切り抜き完了 → 表示更新',
+    'crop.failed': '⚠ 切り抜き失敗',
+    'delete.confirm_default': '⚠ 削除しますか?',
+    'delete.confirm_page': '⚠ ページを削除しますか?',
+    'delete.confirm_file': '⚠ ファイルを削除しますか?',
+    'delete.hint_page': '※ history も含めて削除されます。子ページは残りますがroot扱いになります。',
+    'delete.hint_file': '※ registry とローカル本体の両方を削除します。',
+    'page_create.title': '+ 子ページを作成',
+    'page_create.placeholder': 'ページのタイトル',
+    'page_create.parent': '親ページ: ',
+    'page_create.parent_root': '親: なし (新しいルートページ)',
+    'map.title': 'ページマップ — クリックで遷移',
+    'map.title_with_root': 'ページマップ — {root} (クリックで遷移)',
+    'map.btn.add_child': '+ 子ページ',
+    'map.btn.delete_tree': '✕ ページ全体削除',
+    'history.btn': '履歴 ({n}) ▾',
+    'history.title': '会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。',
+    'bottom.now': '現在: ',
+    'bottom.loading': '読み込み中…',
+    'bottom.empty_page': '現在ページ: (空)',
+    'sync.label': '同期',
+    'sync.waiting': '同期待ち...',
+    'sync.user_none': 'USER: なし',
+    'sync.claude_none': 'Claude: なし',
+    'canvas.empty': 'このページにはまだCanvasがありません',
+    'canvas.empty_hint': 'Claudeとの会話で内容が追加されます',
+    'canvas.loading': '読み込み中...',
+    'comment.header': '📝 図形 #{id} ({kind}) への指示',
+    'comment.placeholder': 'ここに指示を書く (Enterは改行)',
+    'comment.hint': 'Cmd+Enter: 送信 / Esc: 取消',
+    'comment.send': '送信',
+    'comment.toast_ok': '💾 サーバ保存 + 📋 クリップボードOK / Claudeに「やって」or Cmd+V',
+    'comment.toast_no_clip': '💾 サーバ保存 / Claudeに「やって」と打って',
+    'lang.switch': '言語',
+  },
+  en: {
+    'header.notebook': '📒 Notebook',
+    'header.add_page': '+ Page',
+    'header.map': '🗺 Page Map',
+    'header.map_dropdown': '🗺 Page Map ▼',
+    'header.files': '📎 Files',
+    'tool.label': 'Tools',
+    'tool.pen': '✏️ Pen',
+    'tool.circle': '○ Circle',
+    'tool.rect': '□ Rectangle',
+    'tool.path': '📐 Path',
+    'tool.crop': '✂ Crop',
+    'tool.clear': 'Clear all',
+    'tool.user_on': '●USER show',
+    'tool.user_off': '○USER hide',
+    'tool.claude_on': '●Claude show',
+    'tool.claude_off': '○Claude hide',
+    'tool.visualize': '✨ Visualize',
+    'tool.delete_page': '✕ Delete page',
+    'tool.visualize_title': 'Visualize this page with GPT-Image-2',
+    'tool.delete_page_title': 'Delete current page',
+    'hint.pen': 'Pen: drag to draw',
+    'hint.circle': 'Circle: drag from center to set radius',
+    'hint.rect': 'Rectangle: drag from corner',
+    'hint.path': 'Path: click to add vertices → double-click / first vertex to close / Esc to cancel',
+    'hint.crop': 'Crop: drag to select → confirm → overwrite original image',
+    'files.title': '📎 Files — attached to this page (image / other / URL)',
+    'files.empty': 'No files yet — drop image/file or paste URL',
+    'files.btn.open': 'Open in Canvas',
+    'files.btn.download': 'Download',
+    'files.btn.copy_path': 'Copy path',
+    'files.btn.delete': 'Delete',
+    'drop.text': '📷 Drop image here',
+    'confirm.open_in_canvas': 'Open in Canvas?',
+    'confirm.yes_open': 'YES (open in Canvas)',
+    'confirm.no_save_only': 'NO (save only)',
+    'confirm.link_to_page': 'Link this file to the page?',
+    'confirm.yes_link': 'YES (link)',
+    'confirm.no_nothing': 'NO (do nothing)',
+    'cancel': 'Cancel',
+    'create': 'Create',
+    'delete_btn': 'Delete',
+    'viz.title': '✨ Visualize with GPT-Image-2',
+    'viz.canvas_text_label': '📝 Extracted from this page (editable)',
+    'viz.canvas_text_note': '※ Claude will also augment with parent-lineage context and related files',
+    'viz.refs_label': '🖼 Reference images (multi-select from this page)',
+    'viz.refs_empty': 'No images on this page — generate from prompt only',
+    'viz.prompt_label': '💬 Additional prompt',
+    'viz.prompt_placeholder': 'e.g., photorealistic morning light / anime style / pencil sketch...',
+    'viz.size_label': 'Size:',
+    'viz.size.square': '1024×1024 (square)',
+    'viz.size.landscape': '1536×1024 (landscape)',
+    'viz.size.portrait': '1024×1536 (portrait)',
+    'viz.run': '✨ Run',
+    'viz.bg_running': '✨ Generating in background (works across page switches)',
+    'viz.in_progress': '⏳ Visualizing...',
+    'viz.elapsed': 's elapsed',
+    'viz.done': '✨ Visualization done',
+    'viz.failed': '⚠ Visualization failed',
+    'viz.note_empty': '⚠ Enter content or prompt',
+    'crop.title': '✂ Crop this region?',
+    'crop.run': 'Crop (overwrite original)',
+    'crop.size': 'Crop size',
+    'crop.done': '✂ Crop done → display updated',
+    'crop.failed': '⚠ Crop failed',
+    'delete.confirm_default': '⚠ Delete?',
+    'delete.confirm_page': '⚠ Delete page?',
+    'delete.confirm_file': '⚠ Delete file?',
+    'delete.hint_page': '※ History will also be deleted. Child pages remain but become roots.',
+    'delete.hint_file': '※ Both registry and local file will be deleted.',
+    'page_create.title': '+ Create child page',
+    'page_create.placeholder': 'Page title',
+    'page_create.parent': 'Parent page: ',
+    'page_create.parent_root': 'Parent: none (new root page)',
+    'map.title': 'Page Map — click to navigate',
+    'map.title_with_root': 'Page Map — {root} (click to navigate)',
+    'map.btn.add_child': '+ Child Page',
+    'map.btn.delete_tree': '✕ Delete entire tree',
+    'history.btn': 'History ({n}) ▾',
+    'history.title': 'Conversation history — versions in this page only. Click a trigger to jump back.',
+    'bottom.now': 'Now: ',
+    'bottom.loading': 'loading...',
+    'bottom.empty_page': 'Current page: (empty)',
+    'sync.label': 'Sync',
+    'sync.waiting': 'Waiting for sync...',
+    'sync.user_none': 'USER: none',
+    'sync.claude_none': 'Claude: none',
+    'canvas.empty': 'This page has no Canvas yet',
+    'canvas.empty_hint': 'Content will be added through dialogue with Claude',
+    'canvas.loading': 'loading...',
+    'comment.header': '📝 Instruction for shape #{id} ({kind})',
+    'comment.placeholder': 'Write your instruction (Enter = newline)',
+    'comment.hint': 'Cmd+Enter: send / Esc: cancel',
+    'comment.send': 'Send',
+    'comment.toast_ok': '💾 Saved to server + 📋 Clipboard OK / Tell Claude "do it" or Cmd+V',
+    'comment.toast_no_clip': '💾 Saved to server / Tell Claude "do it"',
+    'lang.switch': 'Language',
+  },
+};
+
+let LANG = localStorage.getItem('canvas_lang') ||
+  ((navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en');
+
+function t(key, params) {
+  let s = (I18N[LANG] && I18N[LANG][key]) || I18N.ja[key] || key;
+  if (params) for (const k in params) s = s.replace('{' + k + '}', params[k]);
+  return s;
+}
+
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const key = el.getAttribute('data-i18n-title');
+    if (key) el.title = t(key);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (key) el.placeholder = t(key);
+  });
+}
+
+function setLang(l) {
+  LANG = l;
+  localStorage.setItem('canvas_lang', l);
+  applyI18n();
+  // 動的更新が必要な箇所
+  if (typeof refreshFilesList === 'function' && typeof filesPanel !== 'undefined' && !filesPanel.classList.contains('hidden')) refreshFilesList();
+  if (typeof refreshPageBar === 'function') refreshPageBar();
+}
 const SVGNS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('canvas');
 const layer = document.getElementById('marks-layer');
@@ -375,13 +613,8 @@ const childrenEl = document.getElementById('children');
 const mapPanel = document.getElementById('map-panel');
 const mapContent = document.getElementById('map-content');
 
-const HINTS = {
-  pen:    'ペン: ドラッグでなぞって描く',
-  circle: '丸: 中心からドラッグして半径',
-  rect:   '矩形: 角からドラッグしてサイズ決定',
-  path:   'パス: クリックで頂点 → ダブルクリック / 始点クリックで閉じる / Esc取消',
-  crop:   '切り抜き: ドラッグで範囲指定 → 確認 → 元画像をその範囲で置換'
-};
+const HINT_KEYS = { pen:'hint.pen', circle:'hint.circle', rect:'hint.rect', path:'hint.path', crop:'hint.crop' };
+const HINTS = new Proxy({}, { get(_, k) { return HINT_KEYS[k] ? t(HINT_KEYS[k]) : ''; } });
 
 let tool = 'pen';
 let counter = 0;
@@ -419,19 +652,19 @@ function escapeHtml(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<
 async function syncMarks() {
   try {
     await fetch(SERVER + '/marks?page_id=' + currentPageId, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(marks) });
-    status.textContent = '同期 ' + new Date().toLocaleTimeString();
-  } catch (e) { status.textContent = '⚠ サーバ未起動'; }
+    status.textContent = t('sync.label') + ' ' + new Date().toLocaleTimeString();
+  } catch (e) { status.textContent = '⚠ ' + (LANG==='ja'?'サーバ未起動':'server down'); }
 }
 function refreshInfo() {
-  const u = marks.length === 0 ? 'USER: なし' :
+  const u = marks.length === 0 ? t('sync.user_none') :
     'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
   info.textContent = u + '   |   ' + claudeLine;
   syncMarks();
 }
 function refreshClaudeInfo(items) {
-  claudeLine = (!items || items.length === 0) ? 'Claude: なし' :
+  claudeLine = (!items || items.length === 0) ? t('sync.claude_none') :
     'Claude: ' + items.map(c => `${c.id||'-'}`).join(' ');
-  const u = marks.length === 0 ? 'USER: なし' :
+  const u = marks.length === 0 ? t('sync.user_none') :
     'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
   info.textContent = u + '   |   ' + claudeLine;
 }
@@ -724,7 +957,7 @@ function bindToggle(btnId, layerEl, color) {
     on = !on;
     layerEl.classList.toggle('layer-hidden', !on);
     btn.classList.toggle('on', on); btn.classList.toggle('off', !on);
-    btn.textContent = (on ? '●' : '○') + (color === 'user' ? 'USER ' : 'Claude ') + (on ? '表示' : '非表示');
+    btn.textContent = t(color === 'user' ? (on ? 'tool.user_on' : 'tool.user_off') : (on ? 'tool.claude_on' : 'tool.claude_off'));
   });
 }
 bindToggle('toggle-user', layer, 'user');
@@ -927,9 +1160,9 @@ async function refreshPageBar() {
   const pages = await fetchPages();
   // ルート2つ以上なら開くボタンに ▼
   const roots = pages.filter(p => !p.parent_id);
-  document.getElementById('open-map').textContent = roots.length >= 2 ? '🗺 ページマップ ▼' : '🗺 ページマップ';
+  document.getElementById('open-map').textContent = t(roots.length >= 2 ? 'header.map_dropdown' : 'header.map');
   const ancestors = getAncestors(pages, currentPageId);
-  let bc = '<a data-page-root="1">📒 ノート</a>';
+  let bc = '<a data-page-root="1">' + t('header.notebook') + '</a>';
   ancestors.forEach((p, i) => {
     bc += ' / ';
     if (i < ancestors.length - 1) {
@@ -943,7 +1176,7 @@ async function refreshPageBar() {
 
   const children = getChildren(pages, currentPageId);
   if (children.length === 0) {
-    childrenEl.innerHTML = '<span class="label">子ページなし</span>';
+    childrenEl.innerHTML = '<span class="label">' + (LANG==='ja'?'子ページなし':'no children') + '</span>';
   } else {
     childrenEl.innerHTML = '<span class="label">子:</span> ' +
       children.map(c => `<a data-page="${c.id}">${escapeHtml(c.title)}</a>`).join(' ');
@@ -973,8 +1206,8 @@ async function switchPage(pageId, doPost=true) {
   const r = await fetch(SERVER + '/history?page_id=' + pageId);
   const items = await r.json();
   if (items.length === 0) {
-    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">このページにはまだCanvasがありません</text><text x="600" y="410" text-anchor="middle" font-size="13" fill="#aaa">Claudeとの会話で内容が追加されます</text>';
-    currentTriggerEl.textContent = '現在ページ: (空)';
+    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">' + escapeHtml(t('canvas.empty')) + '</text><text x="600" y="410" text-anchor="middle" font-size="13" fill="#aaa">' + escapeHtml(t('canvas.empty_hint')) + '</text>';
+    currentTriggerEl.textContent = t('bottom.empty_page');
   } else {
     // 画像表示history (trigger に "📷 画像表示:") はページ本体ではないのでスキップ
     const structural = items.filter(it => !(it.trigger || '').startsWith('📷 画像表示:'));
@@ -1130,7 +1363,7 @@ function renderMap(allPages) {
   const pages = rootId ? getSubtree(rootId, allPages) : allPages;
   // タイトル更新
   const root = allPages.find(p => p.id === rootId);
-  document.getElementById('map-title').textContent = 'ページマップ — ' + (root ? root.title : '') + ' (クリックで遷移)';
+  document.getElementById('map-title').textContent = t('map.title_with_root', { root: root ? root.title : '' });
   const levelByPage = {};
   function lvl(pid) {
     if (levelByPage[pid] !== undefined) return levelByPage[pid];
@@ -1204,7 +1437,7 @@ document.getElementById('visualize-page').addEventListener('click', async () => 
   const images = items.filter(e => (e.type === 'image') || (e.mime && e.mime.startsWith('image/')));
   const refsEl = document.getElementById('vis-ref-images');
   if (images.length === 0) {
-    refsEl.innerHTML = '<div style="font-size:11px;color:#888;padding:8px;">このページに画像なし — 補足プロンプトだけで生成</div>';
+    refsEl.innerHTML = '<div style="font-size:11px;color:#888;padding:8px;">' + escapeHtml(t('viz.refs_empty')) + '</div>';
   } else {
     refsEl.innerHTML = images.map(e => {
       const href = e.source === 'url' ? e.path : SERVER + '/files/' + e.id;
@@ -1403,7 +1636,7 @@ async function fetchHistory() {
   } catch (e) { return []; }
 }
 function renderHistory(items) {
-  openHistoryBtn.textContent = '履歴 (' + items.length + ') ' + (historyPanel.classList.contains('hidden') ? '▾' : '▴');
+  openHistoryBtn.textContent = t('history.btn', { n: items.length }).replace('▾', historyPanel.classList.contains('hidden') ? '▾' : '▴');
   historyList.innerHTML = '';
   if (items.length === 0) { historyList.innerHTML = '<div style="color:#888;padding:8px">このページの履歴はありません</div>'; return; }
   [...items].reverse().forEach(it => {
@@ -1426,7 +1659,7 @@ async function applyHistory(id) {
   const data = await r.json();
   canvasBody.innerHTML = data.body_svg;
   currentHistoryId = id;
-  currentTriggerEl.textContent = '現在: ' + (data.trigger || '(無題)');
+  currentTriggerEl.textContent = t('bottom.now') + (data.trigger || (LANG==='ja'?'(無題)':'(untitled)'));
   // body 切替時はペン/印を消す (印は body ごとに紐づくべき)
   layer.innerHTML = '';
   marks.length = 0;
@@ -1725,7 +1958,7 @@ async function refreshFilesList() {
     const items = await r.json();
     const tasksHtml = renderVisualizingTasks();
     if (items.length === 0 && !tasksHtml) {
-      filesList.innerHTML = '<div style="font-size:12px;color:#888;padding:8px 4px;">このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け</div>';
+      filesList.innerHTML = '<div style="font-size:12px;color:#888;padding:8px 4px;">' + escapeHtml(t('files.empty')) + '</div>';
       return;
     }
     filesList.innerHTML = tasksHtml + (items.length === 0 ? ''
@@ -1740,14 +1973,14 @@ async function refreshFilesList() {
             ? `<img class="thumb" src="${href}" onerror="this.style.opacity=0.3"/>`
             : `<div class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:24px;flex-direction:column;line-height:1;"><div>${icon}</div><div style="font-size:9px;color:#888;margin-top:2px;">${escapeHtml(ext)}</div></div>`;
           const primaryBtn = isImage
-            ? `<button class="open" data-id="${e.id}">Canvasで開く</button>`
-            : `<button class="download" data-id="${e.id}">ダウンロード</button>`;
-          const copyBtn = `<button class="copy-path" data-path="${escapeHtml(e.path||'')}">パスをコピー</button>`;
+            ? `<button class="open" data-id="${e.id}">${escapeHtml(t('files.btn.open'))}</button>`
+            : `<button class="download" data-id="${e.id}">${escapeHtml(t('files.btn.download'))}</button>`;
+          const copyBtn = `<button class="copy-path" data-path="${escapeHtml(e.path||'')}">${escapeHtml(t('files.btn.copy_path'))}</button>`;
           return `<div class="file-entry">${thumb}` +
             `<div class="info"><div class="name">${escapeHtml(e.name || '')}</div>` +
             `<div class="meta">${e.source} / ${sizeStr} / ${date}</div></div>` +
             primaryBtn + copyBtn +
-            `<button class="del" data-id="${e.id}">削除</button></div>`;
+            `<button class="del" data-id="${e.id}">${escapeHtml(t('files.btn.delete'))}</button></div>`;
         }).join(''));
   } catch (e) {}
 }
@@ -1813,7 +2046,14 @@ openFilesBtn.addEventListener('click', () => {
 
 // 初期化
 async function init() {
-  // サーバから現在ページを取得 (なければ p2 デフォルト)
+  // i18n 初期化
+  applyI18n();
+  const langSel = document.getElementById('lang-select');
+  if (langSel) {
+    langSel.value = LANG;
+    langSel.addEventListener('change', () => setLang(langSel.value));
+  }
+  // サーバから現在ページを取得
   try {
     const r = await fetch(SERVER + '/current-page');
     const cur = await r.json();
@@ -1822,8 +2062,8 @@ async function init() {
   await refreshPageBar();
   const items = await fetchHistory();
   if (items.length === 0) {
-    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">このページにはまだCanvasがありません</text>';
-    currentTriggerEl.textContent = '現在ページ: (空)';
+    canvasBody.innerHTML = '<text x="600" y="380" text-anchor="middle" font-size="20" fill="#888">' + escapeHtml(t('canvas.empty')) + '</text>';
+    currentTriggerEl.textContent = t('bottom.empty_page');
   } else {
     const latest = items[items.length - 1];
     await applyHistory(latest.id);
