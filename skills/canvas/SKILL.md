@@ -1,7 +1,6 @@
 ---
 name: canvas
-description: Open the Claude Code GUI canvas in the browser. The canvas is a shared multimodal space where the user and Claude can communicate beyond text — using figures (SVG), pen marks (bidirectional pointing), and CSS animation. Multi-repo aware — each repository (cwd at Claude Code launch) has its own isolated pages/marks/history/files.
-disable-model-invocation: true
+description: Open the Claude Code GUI canvas in the browser. キャンバスを開く / canvasを開く / キャンバスで説明 / 図で説明 / ビジュアルで説明 / canvas show — use this whenever the user asks to open the canvas, show something visually, draw, sketch, point at things, or otherwise wants the shared multimodal canvas surface. The canvas is a shared multimodal space where the user and Claude can communicate beyond text — using figures (SVG), pen marks (bidirectional pointing), and CSS animation. Multi-repo aware — each repository (cwd at Claude Code launch) has its own isolated pages/marks/history/files.
 ---
 
 # Open Claude Code GUI canvas
@@ -36,13 +35,11 @@ The canvas server is a single process per machine, but data is **completely isol
 
 ### Rules for Claude (you)
 
-1. **Before reading/writing canvas state**, check the active repo with `GET /repos/active`. The returned `path` should normally match this Claude Code session's cwd. If it doesn't, the user is currently working in a different repo on the canvas — **do not switch the active repo** unless the user explicitly asks. Either:
-   - Defer your canvas action and tell the user that the active repo on the canvas is `<other path>` and ask whether to switch, OR
-   - Skip the canvas action and reply in chat only.
+1. **YOU switch the active repo, not the user.** Whenever you are about to read/write canvas state (open canvas, post a page, draw marks, etc.), first check `GET /repos/active`. If the returned `path` doesn't match your session's cwd, **you must switch it yourself** before proceeding: `POST /repos/active {"slug": "<your-slug>"}`. Do NOT ask the user to flip the dropdown manually — that defeats the whole point of having Claude drive the canvas.
 
-2. **Never POST `/repos/active`** to switch repos on your own. Switching is a user-only action (it reloads their browser and discards in-flight UI state).
+2. **Why the auto-switch is your job (not start-server.sh's):** multiple Claude Code sessions may share one canvas server. Forcing active on every session start would have sessions stomping each other. Instead, active follows whichever Claude is *actively using* the canvas right now — i.e. you, when this skill fires.
 
-3. **Registering** the current cwd is fine and idempotent — `POST /repos {"path": "<cwd>", "set_active_if_unset": true}`. The plugin's start-server.sh already does this, so you usually don't need to call it.
+3. **Registering** the current cwd is idempotent — `POST /repos {"path": "<cwd>", "set_active_if_unset": true}`. The plugin's start-server.sh already registers on session start, so you usually only need the `/repos/active` switch.
 
 4. **Reading instructions / marks / questions / answers** for *this* session always uses the active repo. If active matches your cwd, proceed normally.
 

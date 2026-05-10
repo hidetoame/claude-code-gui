@@ -11,6 +11,7 @@ SERVER_PY="$PLUGIN_ROOT/server/server.py"
 LAUNCH_CWD="$PWD"
 
 # 既存プロセスチェック → 起動中なら cwd を repo 登録だけして終わる
+# (active 切替は Claude が canvas を実際に使う時に自分で行う / SKILL.md 参照)
 if curl -sf "http://127.0.0.1:$PORT/pages" > /dev/null 2>&1; then
   echo "[claude-code-gui] server already running on port $PORT" >&2
   if [ -n "$LAUNCH_CWD" ] && [ "$LAUNCH_CWD" != "/" ]; then

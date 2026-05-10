@@ -61,7 +61,39 @@
   /* ツールバー */
   .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; font-size: 13px; color: #333; flex-wrap: wrap; }
   .bar .sep { width: 1px; height: 20px; background: #ddd; margin: 0 4px; }
-  .bar button { font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+  .bar button { font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid #ccc; background: #fff; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; line-height: 1; }
+  .bar button svg { flex: 0 0 auto; }
+  .bar button.icon-only { padding: 6px 8px; }
+  /* カスタム tooltip (即時表示) */
+  .bar button[data-tip] { position: relative; }
+  .bar button[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20,20,20,0.92);
+    color: #fff;
+    padding: 5px 9px;
+    border-radius: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+    z-index: 10000;
+    pointer-events: none;
+    font-weight: normal;
+    line-height: 1.3;
+  }
+  .bar button[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: rgba(20,20,20,0.92);
+    z-index: 10000;
+    pointer-events: none;
+  }
   .bar button:hover { background: #f0f0f0; }
   .bar button.active { background: #e63946; color: #fff; border-color: #e63946; }
   .bar .hint { color: #888; font-size: 12px; }
@@ -70,7 +102,12 @@
   .bar .toggle.user.on { border-color: #e63946; color: #e63946; }
   .bar .toggle.claude.on { border-color: #2563eb; color: #2563eb; }
 
-  svg#canvas { display: block; width: 100%; height: auto; background: #fafaf7; user-select: none; touch-action: none; }
+  svg#canvas { display: block; width: 100%; height: auto; background: #fafaf7; touch-action: none; }
+  svg#canvas[class*="tool-"] { user-select: none; }
+  svg#canvas:not([class*="tool-"]) text { cursor: text; }
+  /* スペース押下時のパンカーソル (全要素を強制上書き) */
+  body.pan-ready, body.pan-ready * { cursor: grab !important; user-select: none !important; }
+  body.pan-active, body.pan-active * { cursor: grabbing !important; user-select: none !important; }
   svg#canvas.tool-pen, svg#canvas.tool-circle, svg#canvas.tool-rect, svg#canvas.tool-crop { cursor: crosshair; }
   svg#canvas.tool-path  { cursor: cell; }
   .crop-rect { fill: rgba(124,58,237,0.1); stroke: #7c3aed; stroke-width: 3; stroke-dasharray: 8 4; pointer-events: none; }
@@ -326,11 +363,11 @@
   <div class="bar">
     <span style="font-size:12px;color:#666">ツール</span>
     <span class="tool-btns" id="tool-btns">
-      <button data-tool="pen" class="active">✏️ ペン</button>
-      <button data-tool="circle">○ 丸</button>
-      <button data-tool="rect">□ 矩形</button>
-      <button data-tool="path">📐 パス</button>
-      <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;">✂ 切り抜き</button>
+      <button data-tool="pen" class="active icon-only" title="手書き — ドラッグでなぞって描く"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+      <button data-tool="circle" class="icon-only" title="円 — 中心からドラッグして半径を決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></button>
+      <button data-tool="rect" class="icon-only" title="四角 — 角からドラッグしてサイズを決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></button>
+      <button data-tool="path" class="icon-only" title="折れ線/多角形 — クリックで頂点 / ダブルクリックまたは始点クリックで閉じる / Esc取消"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 18 8 8 14 13 21 4"/><circle cx="3" cy="18" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="14" cy="13" r="1.5" fill="currentColor"/><circle cx="21" cy="4" r="1.5" fill="currentColor"/></svg></button>
+      <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;" title="画像を矩形で切り抜き"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> <span>切り抜き</span></button>
     </span>
     <select id="tool-select" class="tool-select-mobile">
       <option value="pen">✏️ ペン</option>
@@ -340,18 +377,24 @@
       <option value="crop" id="tool-select-crop" hidden>✂ 切り抜き</option>
     </select>
     <span class="sep"></span>
-    <span class="hint" id="tool-hint">ペン: ドラッグでなぞって描く</span>
+    <span class="hint" id="tool-hint" style="display:none">ペン: ドラッグでなぞって描く</span>
+    <button id="clear" title="このページのマーク (USER + Claude) をすべて消去 (図形本体は残る)">全消し</button>
     <span class="sep"></span>
-    <button id="clear">全消し</button>
+    <button id="toggle-user" class="toggle user on" title="自分が描いた赤いマークの表示/非表示を切り替え">●USER 表示</button>
+    <button id="toggle-claude" class="toggle claude on" title="Claude が描いた青いマーク・矢印・ラベルの表示/非表示を切り替え">●Claude 表示</button>
     <span class="sep"></span>
-    <button id="toggle-user" class="toggle user on">●USER 表示</button>
-    <button id="toggle-claude" class="toggle claude on">●Claude 表示</button>
+    <button id="zoom-out" class="icon-only" title="縮小"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <span id="zoom-level" style="font-size:11px;color:#666;min-width:42px;text-align:center;font-variant-numeric:tabular-nums;">100%</span>
+    <button id="zoom-in" class="icon-only" title="拡大"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button id="zoom-reset" title="100%にリセット" style="font-size:11px;padding:4px 8px;">100%</button>
     <span id="status" style="margin-left:auto;color:#888"></span>
+    <button id="download-svg" title="このページの図を SVG ファイルとしてダウンロード" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #0ea5e9;color:#0ea5e9;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">⬇ SVG</button>
     <button id="visualize-page" title="このページの内容を GPT-Image-2 でビジュアル化" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
-    <button id="delete-current-page" title="現在のページを削除" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;">✕ ページ削除</button>
+    <button id="delete-current-page" title="現在のページを削除" style="margin-left:8px;padding:4px 8px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button>
   </div>
 
   <!-- Canvas -->
+  <div id="canvas-wrap" style="overflow:auto; max-height: calc(100vh - 220px); border: 1px solid #eee; border-radius: 6px;">
   <svg id="canvas" class="tool-pen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760">
     <rect width="1200" height="760" fill="#fafaf7"/>
     <g id="canvas-body">
@@ -362,6 +405,7 @@
     <g id="questions-layer"></g>
     <g id="preview-layer"></g>
   </svg>
+  </div>
 
   <div id="marks-info">同期待ち...</div>
 
@@ -379,6 +423,89 @@
 <script>
 const SERVER = window.location.origin;  // server-served なので相対参照
 const SVGNS = 'http://www.w3.org/2000/svg';
+// title → data-tip にリネーム (CSS カスタム tooltip を即時表示するため)
+document.querySelectorAll('.bar button[title]').forEach(b => {
+  b.setAttribute('data-tip', b.getAttribute('title'));
+  b.removeAttribute('title');
+});
+
+// ===== ズーム (svg の表示サイズだけ変える / viewBox は固定) =====
+let zoomLevel = 1.0;
+function applyZoom() {
+  const c = document.getElementById('canvas');
+  c.style.width = (100 * zoomLevel) + '%';
+  c.style.height = 'auto';
+  const lbl = document.getElementById('zoom-level');
+  if (lbl) lbl.textContent = Math.round(zoomLevel * 100) + '%';
+}
+document.getElementById('zoom-in').addEventListener('click', (e) => {
+  zoomLevel = Math.min(zoomLevel * 1.25, 4);
+  applyZoom();
+  e.currentTarget.blur();
+});
+document.getElementById('zoom-out').addEventListener('click', (e) => {
+  zoomLevel = Math.max(zoomLevel / 1.25, 0.25);
+  applyZoom();
+  e.currentTarget.blur();
+});
+document.getElementById('zoom-reset').addEventListener('click', (e) => {
+  zoomLevel = 1.0;
+  applyZoom();
+  e.currentTarget.blur();
+});
+
+// ===== スペース+ドラッグでパン (画像ビューア風) =====
+let _spaceHeld = false;
+let _panning = false;
+let _panStart = null;
+function isTextInputActive() {
+  const a = document.activeElement;
+  if (!a) return false;
+  const tag = (a.tagName || '').toLowerCase();
+  return tag === 'input' || tag === 'textarea' || a.isContentEditable;
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || isTextInputActive()) return;
+  // フォーカス中のボタン等で Space が click として発火するのを抑止 (キーリピート時も含め毎回)
+  e.preventDefault();
+  if (!_spaceHeld) {
+    _spaceHeld = true;
+    document.body.classList.add('pan-ready');
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') {
+    _spaceHeld = false;
+    _panning = false;
+    document.body.classList.remove('pan-ready', 'pan-active');
+  }
+});
+window.addEventListener('mousedown', (e) => {
+  if (!_spaceHeld) return;
+  const wrap = document.getElementById('canvas-wrap');
+  _panning = true;
+  _panStart = { x: e.clientX, y: e.clientY, sx: wrap.scrollLeft, sy: wrap.scrollTop, wrap };
+  document.body.classList.add('pan-active');
+  document.body.classList.remove('pan-ready');
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+window.addEventListener('mousemove', (e) => {
+  if (!_panning) return;
+  _panStart.wrap.scrollLeft = _panStart.sx - (e.clientX - _panStart.x);
+  _panStart.wrap.scrollTop  = _panStart.sy - (e.clientY - _panStart.y);
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+window.addEventListener('mouseup', (e) => {
+  if (!_panning) return;
+  _panning = false;
+  document.body.classList.remove('pan-active');
+  if (_spaceHeld) document.body.classList.add('pan-ready');
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
 const svg = document.getElementById('canvas');
 const layer = document.getElementById('marks-layer');
 const claudeLayer = document.getElementById('claude-marks-layer');
@@ -728,11 +855,12 @@ window.addEventListener('keydown', (e) => {
 
 document.querySelectorAll('[data-tool]').forEach(b => {
   b.addEventListener('click', () => {
-    cancelPath();
-    tool = b.dataset.tool;
-    document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x===b));
-    svg.setAttribute('class', 'tool-' + tool);
-    toolHint.textContent = HINTS[tool];
+    // 既に active のツールを再クリック → 解除 (カーソルモードに戻す)
+    if (tool === b.dataset.tool) {
+      setTool(null);
+    } else {
+      setTool(b.dataset.tool);
+    }
   });
 });
 document.getElementById('clear').addEventListener('click', () => {
@@ -1214,6 +1342,31 @@ function extractCanvasText() {
   return texts.map(t => '- ' + t).join('\n');
 }
 
+document.getElementById('download-svg').addEventListener('click', async () => {
+  const svgEl = document.getElementById('canvas');
+  if (!svgEl) { showToast('⚠ canvas が見つかりません', 2000); return; }
+  let xml = new XMLSerializer().serializeToString(svgEl);
+  if (xml.indexOf('xmlns="http://www.w3.org/2000/svg"') === -1) {
+    xml = xml.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + xml], {type: 'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  let title = 'canvas';
+  try {
+    const pages = await fetchPages();
+    const cur = pages.find(p => p.id === currentPageId);
+    if (cur && cur.title) title = cur.title;
+  } catch (e) {}
+  title = title.replace(/[\/\\:*?"<>|]/g, '_').slice(0, 80);
+  const ts = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${title}_${ts}.svg`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  showToast('⬇ ' + a.download, 2000);
+});
+
 document.getElementById('visualize-page').addEventListener('click', async () => {
   const modal = document.getElementById('visualize-modal');
   document.getElementById('vis-canvas-text').value = extractCanvasText();
@@ -1287,7 +1440,20 @@ document.getElementById('vis-run').addEventListener('click', async () => {
   .then(result => {
     if (result.error || !result.job_id) {
       visualizingTasks = visualizingTasks.filter(t => t.id !== taskId);
-      showToast('⚠ ' + (result.error || '依頼失敗'), 5000);
+      if (result.error && result.error.indexOf('OPENAI_API_KEY') !== -1) {
+        alert(
+          '✨ ビジュアル化には OpenAI API キーが必要です。\n\n' +
+          '~/.claude/settings.json に以下を追加してください:\n\n' +
+          '{\n' +
+          '  "env": {\n' +
+          '    "OPENAI_API_KEY": "sk-..."\n' +
+          '  }\n' +
+          '}\n\n' +
+          '設定後、Claude Code を再起動してください。'
+        );
+      } else {
+        showToast('⚠ ' + (result.error || '依頼失敗'), 5000);
+      }
       if (!filesPanel.classList.contains('hidden')) refreshFilesList();
       return;
     }
@@ -1870,7 +2036,21 @@ async function refreshRepoBar() {
     lbl.textContent = '(未登録)';
     lbl.title = '';
   }
+  return cur && cur.slug;
 }
+
+// Claude 側が /repos/active を切り替えた時にブラウザを追従させる polling
+let _lastActiveSlug = null;
+setInterval(async () => {
+  const cur = await loadActiveRepo();
+  const slug = cur && cur.slug;
+  if (_lastActiveSlug === null) { _lastActiveSlug = slug; return; }
+  if (slug && slug !== _lastActiveSlug) {
+    _lastActiveSlug = slug;
+    showToast('🔄 Claude が ' + shortPath(cur.repo && cur.repo.path) + ' に切替: 再読込', 1500);
+    setTimeout(() => window.location.reload(), 800);
+  }
+}, 2000);
 async function showRepoDropdown() {
   const dd = document.getElementById('repo-dropdown');
   const cur = await loadActiveRepo();
