@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: Open the Claude Code GUI canvas in the browser. キャンバスを開く / canvasを開く / キャンバスで説明 / 図で説明 / ビジュアルで説明 / canvas show — use this whenever the user asks to open the canvas, show something visually, draw, sketch, point at things, or otherwise wants the shared multimodal canvas surface. The canvas is a shared multimodal space where the user and Claude can communicate beyond text — using figures (SVG), pen marks (bidirectional pointing), and CSS animation. Multi-repo aware — each repository (cwd at Claude Code launch) has its own isolated pages/marks/history/files.
+description: Open the Claude Code GUI canvas in the browser and draw the explanation there. **Primary trigger phrase: 図で説明して / 図で説明 / explain with a diagram / show this visually**. Also fires on: 図にして / 図解して / ビジュアルで説明 / 絵で説明 / draw it / sketch it / illustrate / diagram this / キャンバスを開く / canvas show — use whenever the user wants a visual/figure-based explanation rather than plain text. The canvas is a shared multimodal space where the user and Claude can communicate beyond text — using figures (SVG), pen marks (bidirectional pointing), and CSS animation. Multi-repo aware — each repository (cwd at Claude Code launch) has its own isolated pages/marks/history/files.
 ---
 
 # Open Claude Code GUI canvas
@@ -31,21 +31,26 @@ The canvas server is a single process per machine, but data is **completely isol
 
 - A "repo" = a directory path (typically the cwd of a Claude Code session that launched this plugin)
 - All data endpoints (pages, marks, history, files, instructions) read/write the **active repo's** data dir
-- The user switches the active repo from the canvas UI's top header
+- The active repo can be switched from the canvas UI's ▼ dropdown (user-driven) or by `POST /repos/active` (Claude-driven, see Rule 1)
 
 ### Rules for Claude (you)
 
-1. **YOU switch the active repo, not the user.** Whenever you are about to read/write canvas state (open canvas, post a page, draw marks, etc.), first check `GET /repos/active`. If the returned `path` doesn't match your session's cwd, **you must switch it yourself** before proceeding: `POST /repos/active {"slug": "<your-slug>"}`. Do NOT ask the user to flip the dropdown manually — that defeats the whole point of having Claude drive the canvas.
+Each rule states *what* to do and *why* (so you can judge edge cases instead of blindly following).
 
-2. **Why the auto-switch is your job (not start-server.sh's):** multiple Claude Code sessions may share one canvas server. Forcing active on every session start would have sessions stomping each other. Instead, active follows whichever Claude is *actively using* the canvas right now — i.e. you, when this skill fires.
+1. **Switch the active repo to your cwd before any canvas operation.**
+   - **What**: Before reading/writing canvas state (open canvas, post a page, draw marks, etc.), call `GET /repos/active`. If `path` ≠ your session's cwd, call `POST /repos/active {"slug": "<your-slug>"}` to switch. Don't ask the user to flip the dropdown.
+   - **Why**: The user expects whichever Claude Code session they're talking to to drive the canvas. Asking them to switch manually defeats the point of having Claude on the canvas. The `start-server.sh` hook does *not* force-switch on launch (that would let multiple sessions stomp each other) — it only registers. So the moment of switching is *when this skill fires*.
 
-3. **Registering** the current cwd is idempotent — `POST /repos {"path": "<cwd>", "set_active_if_unset": true}`. The plugin's start-server.sh already registers on session start, so you usually only need the `/repos/active` switch.
+2. **Registering the cwd is idempotent and usually unnecessary.**
+   - **What**: `POST /repos {"path": "<cwd>", "set_active_if_unset": true}` is safe to call any time, but `start-server.sh` already did it on `SessionStart`. So normally you only need `/repos/active`.
 
-4. **Reading instructions / marks / questions / answers** for *this* session always uses the active repo. If active matches your cwd, proceed normally.
+3. **A new page must have visible content in the same response.**
+   - **What**: When you create a page (e.g. user says "explain X visually"), do `POST /pages` and `POST /history` as a pair, immediately, in the same turn.
+   - **Why**: A blank page leaves the user staring at "このページにはまだCanvasがありません" with no clue what to do. The server auto-creates an empty initial history so the page is at least drawable, but a *just-created* page should be populated by you, not the server's placeholder.
 
-5. **Pending instructions queue**: `GET /instructions` returns user-issued canvas instructions queued for you. After acting on them, `DELETE /instructions/{id}` to mark resolved (or `DELETE /instructions` to clear all).
-
-6. **When creating a page with intended content** (e.g., user asks you to "explain X visually" and you decide to render on the canvas), do `POST /pages` and `POST /history` **as a pair, immediately**, in the same response. Never leave a freshly-created page with no body content; the user will see "このページにはまだCanvasがありません" / blank canvas and not know what to do. Server now auto-creates an empty initial history so a bare `POST /pages` is at least drawable, but if you intended to populate it, do so right away.
+4. **Pending instructions queue (`/instructions`) is your inbox.**
+   - **What**: `GET /instructions` returns canvas-issued instructions waiting for you (red mark + comment from the user). After acting, `DELETE /instructions/{id}` to mark resolved, or `DELETE /instructions` to clear all.
+   - **Why**: If you don't dequeue, the same instruction will keep appearing every poll.
 
 ## Server endpoints (Claude reads/writes these)
 
@@ -53,7 +58,7 @@ The canvas server is a single process per machine, but data is **completely isol
 - `GET /repos` — list registered repos: `[{slug, path, label, added_at, last_used_at}, ...]`
 - `POST /repos` body `{path, label?, set_active_if_unset?}` — register (idempotent)
 - `GET /repos/active` — `{slug, repo}` of the active repo
-- `POST /repos/active` body `{slug}` — switch active repo (**user-only — don't call**)
+- `POST /repos/active` body `{slug}` — switch active repo. **You call this** when your cwd doesn't match the current active (see Rule 1).
 - `DELETE /repos/{slug}` — unregister (data on disk preserved)
 
 ### Pages / canvas (scoped to active repo)

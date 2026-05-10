@@ -14,6 +14,10 @@
   .repo-bar .spacer { flex: 1; }
   .repo-bar button { font-size: 11px; padding: 3px 9px; cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 5px; }
   .repo-bar button:hover { background: #334155; }
+  .repo-bar .lang-switch { display: inline-flex; border: 1px solid #475569; border-radius: 5px; overflow: hidden; }
+  .repo-bar .lang-switch button.lang-btn { border: none; border-radius: 0; padding: 3px 9px; font-size: 11px; background: transparent; color: #94a3b8; cursor: pointer; }
+  .repo-bar .lang-switch button.lang-btn.active { background: #2563eb; color: #fff; }
+  .repo-bar .lang-switch button.lang-btn:hover:not(.active) { background: #334155; color: #e2e8f0; }
   .repo-dropdown { position: absolute; top: 38px; left: 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 6px; z-index: 100; min-width: 320px; max-width: 600px; }
   .repo-dropdown.hidden { display: none; }
   .repo-dropdown .item { padding: 7px 10px; cursor: pointer; border-radius: 5px; font-size: 12px; display: flex; gap: 8px; align-items: center; color: #1e293b; }
@@ -230,26 +234,30 @@
 <div id="wrap">
   <!-- リポジトリバー (最上部) -->
   <div class="repo-bar">
-    <span class="repo-label">📁 リポジトリ:</span>
+    <span class="repo-label" data-i18n="repo.label">📁 リポジトリ:</span>
     <span class="repo-current" id="repo-current" title="">読み込み中...</span>
     <button id="repo-switch-btn" title="切り替え">▼</button>
     <span class="spacer"></span>
+    <span class="lang-switch" role="group">
+      <button id="lang-ja" class="lang-btn active">日本語</button>
+      <button id="lang-en" class="lang-btn">English</button>
+    </span>
     <div class="repo-dropdown hidden" id="repo-dropdown"></div>
   </div>
 
   <!-- ページバー -->
   <div class="page-bar">
-    <span class="breadcrumb" id="breadcrumb">📒 ノート</span>
+    <span class="breadcrumb" id="breadcrumb" data-i18n="notebook">📒 ノート</span>
     <span class="children" id="children"></span>
     <span class="spacer"></span>
-    <button id="new-root-page">+ ページ</button>
-    <button id="open-map">🗺 ページマップ</button>
-    <button id="open-files">📎 ファイル</button>
+    <button id="new-root-page" data-i18n="newPage">+ ページ</button>
+    <button id="open-map" data-i18n="pageMap">🗺 ページマップ</button>
+    <button id="open-files" data-i18n="files">📎 ファイル</button>
   </div>
 
   <!-- ファイル一覧パネル -->
   <div id="files-panel" class="hidden">
-    <h4>📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
+    <h4 data-i18n="files.title">📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
     <div id="files-list"></div>
   </div>
 
@@ -261,29 +269,29 @@
   <!-- ビジュアル化モーダル -->
   <div class="confirm-modal hidden" id="visualize-modal">
     <div class="confirm-card" style="max-width:600px;width:90%;">
-      <div class="ask">✨ GPT-Image-2 でビジュアル化</div>
+      <div class="ask" data-i18n="modal.visualizeTitle">✨ GPT-Image-2 でビジュアル化</div>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:8px;margin-bottom:4px;">📝 このページから抽出 (編集可) <span style="font-weight:400;color:#888;">※ Claudeが親系譜の文脈と関連ファイルも自動で補完</span></div>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:8px;margin-bottom:4px;"><span data-i18n="modal.fromPage">📝 このページから抽出 (編集可)</span> <span style="font-weight:400;color:#888;" data-i18n="modal.fromPageNote">※ Claudeが親系譜の文脈と関連ファイルも自動で補完</span></div>
       <textarea id="vis-canvas-text" style="width:100%;min-height:90px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:11px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">🖼 参照画像 (このページから複数選択可)</div>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;" data-i18n="modal.refImages">🖼 参照画像 (このページから複数選択可)</div>
       <div id="vis-ref-images" style="display:flex;gap:6px;flex-wrap:wrap;max-height:160px;overflow-y:auto;padding:4px;border:1px solid #eee;border-radius:6px;background:#fafafa;"></div>
 
-      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;">💬 補足プロンプト</div>
-      <textarea id="vis-prompt" placeholder="例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ..." style="width:100%;min-height:50px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
+      <div style="font-size:11px;font-weight:600;color:#666;margin-top:10px;margin-bottom:4px;" data-i18n="modal.extraPrompt">💬 補足プロンプト</div>
+      <textarea id="vis-prompt" placeholder="例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ..." data-i18n-placeholder="modal.promptPlaceholder" style="width:100%;min-height:50px;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;box-sizing:border-box;resize:vertical;outline:none;"></textarea>
 
       <div style="font-size:11px;color:#666;margin-top:8px;display:flex;gap:10px;align-items:center;">
-        <span>サイズ:</span>
+        <span data-i18n="modal.size">サイズ:</span>
         <select id="vis-size" style="font-size:11px;padding:3px 6px;border:1px solid #ccc;border-radius:4px;">
-          <option value="1024x1024">1024×1024 (正方形)</option>
-          <option value="1536x1024">1536×1024 (横長)</option>
-          <option value="1024x1536">1024×1536 (縦長)</option>
+          <option value="1024x1024" data-i18n="modal.size.square">1024×1024 (正方形)</option>
+          <option value="1536x1024" data-i18n="modal.size.landscape">1536×1024 (横長)</option>
+          <option value="1024x1536" data-i18n="modal.size.portrait">1024×1536 (縦長)</option>
         </select>
       </div>
 
       <div class="btns" style="margin-top:14px;">
-        <button class="no" id="vis-cancel">取消</button>
-        <button class="yes" id="vis-run" style="background:#7c3aed;border-color:#7c3aed;">✨ 実行</button>
+        <button class="no" id="vis-cancel" data-i18n="modal.cancel">取消</button>
+        <button class="yes" id="vis-run" style="background:#7c3aed;border-color:#7c3aed;" data-i18n="modal.run">✨ 実行</button>
       </div>
     </div>
   </div>
@@ -291,12 +299,12 @@
   <!-- 切り抜き確認モーダル -->
   <div class="confirm-modal hidden" id="crop-confirm-modal">
     <div class="confirm-card">
-      <div class="ask">✂ この範囲で切り抜く?</div>
+      <div class="ask" data-i18n="modal.cropAsk">✂ この範囲で切り抜く?</div>
       <canvas id="crop-preview" style="display:block;max-width:100%;max-height:280px;border-radius:8px;margin-bottom:12px;background:#000;"></canvas>
       <div class="name" id="crop-info"></div>
       <div class="btns">
-        <button class="no" id="crop-no">取消</button>
-        <button class="yes" id="crop-yes">切り抜く (元画像を上書き)</button>
+        <button class="no" id="crop-no" data-i18n="modal.cancel">取消</button>
+        <button class="yes" id="crop-yes" data-i18n="modal.cropYes">切り抜く (元画像を上書き)</button>
       </div>
     </div>
   </div>
@@ -307,12 +315,12 @@
   <!-- 削除確認モーダル (汎用) -->
   <div class="confirm-modal hidden" id="delete-confirm-modal">
     <div class="confirm-card">
-      <div class="ask" id="delete-ask">⚠ 削除しますか?</div>
+      <div class="ask" id="delete-ask" data-i18n="modal.deleteAsk">⚠ 削除しますか?</div>
       <div class="name" id="delete-target-name"></div>
       <div style="font-size:11px;color:#888;margin-bottom:14px;" id="delete-hint"></div>
       <div class="btns">
-        <button class="no" id="delete-no">取消</button>
-        <button class="yes" id="delete-yes" style="background:#dc2626;border-color:#dc2626;">削除する</button>
+        <button class="no" id="delete-no" data-i18n="modal.cancel">取消</button>
+        <button class="yes" id="delete-yes" style="background:#dc2626;border-color:#dc2626;" data-i18n="modal.deleteYes">削除する</button>
       </div>
     </div>
   </div>
@@ -320,12 +328,12 @@
   <!-- 子ページ作成モーダル -->
   <div class="confirm-modal hidden" id="page-create-modal">
     <div class="confirm-card">
-      <div class="ask">+ 子ページを作成</div>
+      <div class="ask" data-i18n="modal.pageCreateTitle">+ 子ページを作成</div>
       <div class="name" id="page-create-parent"></div>
-      <input type="text" id="page-create-input" placeholder="ページのタイトル" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;box-sizing:border-box;margin-bottom:12px;outline:none;"/>
+      <input type="text" id="page-create-input" placeholder="ページのタイトル" data-i18n-placeholder="modal.pageTitlePlaceholder" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;box-sizing:border-box;margin-bottom:12px;outline:none;"/>
       <div class="btns">
-        <button class="no" id="page-create-cancel">取消</button>
-        <button class="yes" id="page-create-ok">作成</button>
+        <button class="no" id="page-create-cancel" data-i18n="modal.cancel">取消</button>
+        <button class="yes" id="page-create-ok" data-i18n="modal.create">作成</button>
       </div>
     </div>
   </div>
@@ -346,10 +354,10 @@
   <!-- マップ -->
   <div id="map-panel" class="hidden">
     <div class="map-header">
-      <h4 id="map-title">ページマップ — クリックで遷移</h4>
+      <h4 id="map-title" data-i18n="map.title">ページマップ — クリックで遷移</h4>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button id="new-child-page">+ 子ページ</button>
-        <button id="delete-tree" style="border:1px solid #dc2626;color:#dc2626;background:#fff;font-weight:600;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer;">✕ ページ全体削除</button>
+        <button id="new-child-page" data-i18n="newSubpage">+ 子ページ</button>
+        <button id="delete-tree" data-i18n="deleteTree" style="border:1px solid #dc2626;color:#dc2626;background:#fff;font-weight:600;font-size:12px;padding:5px 10px;border-radius:6px;cursor:pointer;">✕ ページ全体削除</button>
       </div>
     </div>
     <div id="map-content"></div>
@@ -357,12 +365,12 @@
 
   <!-- ツールバー -->
   <div class="bar">
-    <span style="font-size:12px;color:#666">ツール</span>
+    <span style="font-size:12px;color:#666" data-i18n="tool">ツール</span>
     <span class="tool-btns" id="tool-btns">
-      <button data-tool="pen" class="active icon-only" title="手書き — ドラッグでなぞって描く"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
-      <button data-tool="circle" class="icon-only" title="円 — 中心からドラッグして半径を決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></button>
-      <button data-tool="rect" class="icon-only" title="四角 — 角からドラッグしてサイズを決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></button>
-      <button data-tool="path" class="icon-only" title="折れ線/多角形 — クリックで頂点 / ダブルクリックまたは始点クリックで閉じる / Esc取消"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 18 8 8 14 13 21 4"/><circle cx="3" cy="18" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="14" cy="13" r="1.5" fill="currentColor"/><circle cx="21" cy="4" r="1.5" fill="currentColor"/></svg></button>
+      <button data-tool="pen" class="active icon-only" data-i18n-tip="tip.pen" title="手書き — ドラッグでなぞって描く"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+      <button data-tool="circle" class="icon-only" data-i18n-tip="tip.circle" title="円 — 中心からドラッグして半径を決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></button>
+      <button data-tool="rect" class="icon-only" data-i18n-tip="tip.rect" title="四角 — 角からドラッグしてサイズを決める"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></button>
+      <button data-tool="path" class="icon-only" data-i18n-tip="tip.path" title="折れ線/多角形 — クリックで頂点 / ダブルクリックまたは始点クリックで閉じる / Esc取消"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 18 8 8 14 13 21 4"/><circle cx="3" cy="18" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="14" cy="13" r="1.5" fill="currentColor"/><circle cx="21" cy="4" r="1.5" fill="currentColor"/></svg></button>
       <button data-tool="crop" id="tool-crop" class="hidden" style="border-color:#7c3aed;color:#7c3aed;" title="画像を矩形で切り抜き"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg> <span>切り抜き</span></button>
     </span>
     <select id="tool-select" class="tool-select-mobile">
@@ -374,23 +382,23 @@
     </select>
     <span class="sep"></span>
     <span class="hint" id="tool-hint" style="display:none">ペン: ドラッグでなぞって描く</span>
-    <button id="clear" title="このページのマーク (USER + Claude) をすべて消去 (図形本体は残る)">全消し</button>
+    <button id="clear" title="このページのマーク (USER + Claude) をすべて消去 (図形本体は残る)" data-i18n="clearAll" data-i18n-tip="tip.clearAll">全消し</button>
     <span class="sep"></span>
-    <button id="toggle-user" class="toggle user on" title="自分が描いた赤いマークの表示/非表示を切り替え">●USER 表示</button>
-    <button id="toggle-claude" class="toggle claude on" title="Claude が描いた青いマーク・矢印・ラベルの表示/非表示を切り替え">●Claude 表示</button>
+    <button id="toggle-user" class="toggle user on" title="自分が描いた赤いマークの表示/非表示を切り替え" data-i18n="showUser" data-i18n-tip="tip.showUser">●USER 表示</button>
+    <button id="toggle-claude" class="toggle claude on" title="Claude が描いた青いマーク・矢印・ラベルの表示/非表示を切り替え" data-i18n="showClaude" data-i18n-tip="tip.showClaude">●Claude 表示</button>
     <span class="sep"></span>
-    <button id="zoom-out" class="icon-only" title="縮小"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button id="zoom-out" class="icon-only" data-i18n-tip="tip.zoomOut" title="縮小"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
     <span id="zoom-level" style="font-size:11px;color:#666;min-width:42px;text-align:center;font-variant-numeric:tabular-nums;">100%</span>
-    <button id="zoom-in" class="icon-only" title="拡大"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-    <button id="zoom-reset" title="100%にリセット" style="font-size:11px;padding:4px 8px;">100%</button>
+    <button id="zoom-in" class="icon-only" data-i18n-tip="tip.zoomIn" title="拡大"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button id="zoom-reset" title="100%にリセット" data-i18n-tip="tip.zoomReset" style="font-size:11px;padding:4px 8px;">100%</button>
     <span id="status" style="margin-left:auto;color:#888"></span>
-    <button id="download-svg" title="このページの図を SVG ファイルとしてダウンロード" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #0ea5e9;color:#0ea5e9;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">⬇ SVG</button>
-    <button id="visualize-page" title="このページの内容を GPT-Image-2 でビジュアル化" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
-    <button id="delete-current-page" title="現在のページを削除" style="margin-left:8px;padding:4px 8px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button>
+    <button id="download-svg" title="このページの図を SVG ファイルとしてダウンロード" data-i18n-tip="tip.downloadSvg" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #0ea5e9;color:#0ea5e9;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">⬇ SVG</button>
+    <button id="visualize-page" title="このページの内容を GPT-Image-2 でビジュアル化" data-i18n="visualize" data-i18n-tip="tip.visualize" style="margin-left:8px;font-size:11px;padding:4px 10px;border:1px solid #7c3aed;color:#7c3aed;background:#fff;border-radius:6px;cursor:pointer;font-weight:600;">✨ ビジュアル化</button>
+    <button id="delete-current-page" title="現在のページを削除" data-i18n-tip="tip.delete" style="margin-left:8px;padding:4px 8px;border:1px solid #dc2626;color:#dc2626;background:#fff;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button>
   </div>
 
   <!-- Canvas -->
-  <div id="canvas-wrap" style="overflow:auto; max-height: calc(100vh - 220px); border: 1px solid #eee; border-radius: 6px;">
+  <div id="canvas-wrap" style="overflow:visible; border: 1px solid #eee; border-radius: 6px;">
   <svg id="canvas" class="tool-pen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760">
     <rect width="1200" height="760" fill="#fafaf7"/>
     <g id="canvas-body">
@@ -403,15 +411,15 @@
   </svg>
   </div>
 
-  <div id="marks-info">同期待ち...</div>
+  <div id="marks-info" data-i18n="ui.syncing">同期待ち...</div>
 
   <!-- 下部 -->
   <div class="bottom-bar">
-    <span id="current-trigger">現在: 読み込み中…</span>
+    <span id="current-trigger" data-i18n="ui.syncing">現在: 読み込み中…</span>
     <button id="open-history">履歴 (0) ▾</button>
   </div>
   <div id="history-panel" class="hidden">
-    <h4>会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。</h4>
+    <h4 data-i18n="history.h4">会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。</h4>
     <div id="history-list"></div>
   </div>
 </div>
@@ -424,6 +432,180 @@ document.querySelectorAll('.bar button[title]').forEach(b => {
   b.setAttribute('data-tip', b.getAttribute('title'));
   b.removeAttribute('title');
 });
+
+// ===== i18n =====
+const I18N = {
+  ja: {
+    'repo.label': '📁 リポジトリ:',
+    'notebook': '📒 ノート',
+    'newPage': '+ ページ',
+    'pageMap': '🗺 ページマップ',
+    'files': '📎 ファイル',
+    'tool': 'ツール',
+    'clearAll': '全消し',
+    'showUser': '●USER 表示',
+    'showClaude': '●Claude 表示',
+    'visualize': '✨ ビジュアル化',
+    'tip.clearAll': 'このページのマーク (USER + Claude) をすべて消去 (図形本体は残る)',
+    'tip.showUser': '自分が描いた赤いマークの表示/非表示を切り替え',
+    'tip.showClaude': 'Claude が描いた青いマーク・矢印・ラベルの表示/非表示を切り替え',
+    'tip.downloadSvg': 'このページの図を SVG ファイルとしてダウンロード',
+    'tip.visualize': 'このページの内容を GPT-Image-2 でビジュアル化',
+    'tip.delete': '現在のページを削除',
+    'tip.zoomIn': '拡大',
+    'tip.zoomOut': '縮小',
+    'tip.zoomReset': '100%にリセット',
+    'tip.pen': '手書き — ドラッグでなぞって描く',
+    'tip.circle': '円 — 中心からドラッグして半径を決める',
+    'tip.rect': '四角 — 角からドラッグしてサイズを決める',
+    'tip.path': '折れ線/多角形 — クリックで頂点 / ダブルクリックまたは始点クリックで閉じる / Esc取消',
+    'tip.crop': '画像を矩形で切り抜き',
+    // dynamic
+    'ui.syncing': '同期待ち...',
+    'ui.userNone': 'USER: なし',
+    'ui.claudeNone': 'Claude: なし',
+    'ui.userPrefix': 'USER: ',
+    'ui.claudePrefix': 'Claude: ',
+    'ui.history': '履歴',
+    'ui.now': '現在: ',
+    'ui.untitled': '(無題)',
+    'ui.noChild': '子ページなし',
+    'ui.parentNone': '親: なし (新しいルートページ)',
+    'ui.parentPrefix': '親: ',
+    // modals / panels
+    'history.h4': '会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。',
+    'files.title': '📎 ファイル — このページに紐づいたもの (画像/その他/URL)',
+    'files.empty': 'このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け',
+    'modal.visualizeTitle': '✨ GPT-Image-2 でビジュアル化',
+    'modal.fromPage': '📝 このページから抽出 (編集可)',
+    'modal.fromPageNote': '※ Claudeが親系譜の文脈と関連ファイルも自動で補完',
+    'modal.refImages': '🖼 参照画像 (このページから複数選択可)',
+    'modal.extraPrompt': '💬 補足プロンプト',
+    'modal.promptPlaceholder': '例: 朝陽が射すリアルな写真調 / アニメ調 / 鉛筆スケッチ...',
+    'modal.size': 'サイズ:',
+    'modal.size.square': '1024×1024 (正方形)',
+    'modal.size.landscape': '1536×1024 (横長)',
+    'modal.size.portrait': '1024×1536 (縦長)',
+    'modal.cancel': '取消',
+    'modal.run': '✨ 実行',
+    'modal.cropAsk': '✂ この範囲で切り抜く?',
+    'modal.cropYes': '切り抜く (元画像を上書き)',
+    'modal.deleteAsk': '⚠ 削除しますか?',
+    'modal.deleteYes': '削除する',
+    'modal.pageCreateTitle': '+ 子ページを作成',
+    'modal.pageTitlePlaceholder': 'ページのタイトル',
+    'modal.create': '作成',
+    'delete.askPage': '⚠ ページを削除しますか?',
+    'delete.hintPage': '※ history も含めて削除されます。子ページは残りますがroot扱いになります。',
+    'map.title': 'ページマップ — クリックで遷移',
+    'map.titlePrefix': 'ページマップ — ',
+    'map.clickToNavigate': '(クリックで遷移)',
+    'newSubpage': '+ 子ページ',
+    'deleteTree': '✕ ページ全体削除',
+    'pageMap.dropdown': '🗺 ページマップ ▼',
+  },
+  en: {
+    'repo.label': '📁 Repo:',
+    'notebook': '📒 Notes',
+    'newPage': '+ Page',
+    'pageMap': '🗺 Map',
+    'files': '📎 Files',
+    'tool': 'Tools',
+    'clearAll': 'Clear all',
+    'showUser': '●USER show',
+    'showClaude': '●Claude show',
+    'visualize': '✨ Visualize',
+    'tip.clearAll': 'Erase all marks on this page (USER + Claude). The base figure remains.',
+    'tip.showUser': 'Toggle visibility of marks you drew (red)',
+    'tip.showClaude': 'Toggle visibility of marks Claude drew (blue arrows / labels)',
+    'tip.downloadSvg': 'Download this page as an SVG file',
+    'tip.visualize': 'Visualize this page with GPT-Image-2',
+    'tip.delete': 'Delete the current page',
+    'tip.zoomIn': 'Zoom in',
+    'tip.zoomOut': 'Zoom out',
+    'tip.zoomReset': 'Reset to 100%',
+    'tip.pen': 'Pen — drag to draw freehand',
+    'tip.circle': 'Circle — drag from center to set radius',
+    'tip.rect': 'Rectangle — drag from corner to size',
+    'tip.path': 'Polyline/polygon — click for vertices / double-click or click start to close / Esc to cancel',
+    'tip.crop': 'Crop an image with a rectangle',
+    // dynamic
+    'ui.syncing': 'Syncing...',
+    'ui.userNone': 'USER: none',
+    'ui.claudeNone': 'Claude: none',
+    'ui.userPrefix': 'USER: ',
+    'ui.claudePrefix': 'Claude: ',
+    'ui.history': 'History',
+    'ui.now': 'Now: ',
+    'ui.untitled': '(untitled)',
+    'ui.noChild': 'No subpages',
+    'ui.parentNone': 'Parent: none (new root page)',
+    'ui.parentPrefix': 'Parent: ',
+    'history.h4': 'History — versions of this page. Click a trigger to revert to that snapshot.',
+    'files.title': '📎 Files — attached to this page (images/files/URLs)',
+    'files.empty': 'No files yet on this page — drop images/files or paste URLs',
+    'modal.visualizeTitle': '✨ Visualize with GPT-Image-2',
+    'modal.fromPage': '📝 Extracted from this page (editable)',
+    'modal.fromPageNote': '* Claude auto-fills parent context and related files',
+    'modal.refImages': '🖼 Reference images (multi-select from this page)',
+    'modal.extraPrompt': '💬 Extra prompt',
+    'modal.promptPlaceholder': 'e.g. realistic morning sun / anime style / pencil sketch...',
+    'modal.size': 'Size:',
+    'modal.size.square': '1024×1024 (square)',
+    'modal.size.landscape': '1536×1024 (landscape)',
+    'modal.size.portrait': '1024×1536 (portrait)',
+    'modal.cancel': 'Cancel',
+    'modal.run': '✨ Run',
+    'modal.cropAsk': '✂ Crop with this rectangle?',
+    'modal.cropYes': 'Crop (overwrite original)',
+    'modal.deleteAsk': '⚠ Delete?',
+    'modal.deleteYes': 'Delete',
+    'modal.pageCreateTitle': '+ Create subpage',
+    'modal.pageTitlePlaceholder': 'Page title',
+    'modal.create': 'Create',
+    'delete.askPage': '⚠ Delete this page?',
+    'delete.hintPage': '* History will be deleted too. Subpages remain but become roots.',
+    'map.title': 'Page map — click to navigate',
+    'map.titlePrefix': 'Page map — ',
+    'map.clickToNavigate': '(click to navigate)',
+    'newSubpage': '+ Subpage',
+    'deleteTree': '✕ Delete entire tree',
+    'pageMap.dropdown': '🗺 Map ▼',
+  },
+};
+function t(key) {
+  return (I18N[_lang] && I18N[_lang][key]) || (I18N.ja && I18N.ja[key]) || key;
+}
+let _lang = localStorage.getItem('canvas.lang') || 'ja';
+function applyLang() {
+  const dict = I18N[_lang] || I18N.ja;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key] != null) el.textContent = dict[key];
+  });
+  document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+    const key = el.getAttribute('data-i18n-tip');
+    if (dict[key] != null) el.setAttribute('data-tip', dict[key]);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (dict[key] != null) el.setAttribute('placeholder', dict[key]);
+  });
+  const ja = document.getElementById('lang-ja');
+  const en = document.getElementById('lang-en');
+  if (ja) ja.classList.toggle('active', _lang === 'ja');
+  if (en) en.classList.toggle('active', _lang === 'en');
+  document.documentElement.lang = _lang;
+  localStorage.setItem('canvas.lang', _lang);
+  // 動的に変わるテキストを再描画 (定義済みなら呼ぶ)
+  try { if (typeof refreshInfo === 'function') refreshInfo(); } catch (e) {}
+  try { if (typeof refreshHistory === 'function' && currentPageId) refreshHistory(currentPageId); } catch (e) {}
+  try { if (typeof refreshBreadcrumb === 'function') refreshBreadcrumb(); } catch (e) {}
+  try { if (typeof refreshFilesList === 'function') refreshFilesList(); } catch (e) {}
+}
+document.getElementById('lang-ja').addEventListener('click', (e) => { _lang = 'ja'; applyLang(); e.currentTarget.blur(); });
+document.getElementById('lang-en').addEventListener('click', (e) => { _lang = 'en'; applyLang(); e.currentTarget.blur(); });
+applyLang();
 
 // ===== ズーム (svg の表示サイズだけ変える / viewBox は固定) =====
 let zoomLevel = 1.0;
@@ -478,9 +660,8 @@ window.addEventListener('keyup', (e) => {
 });
 window.addEventListener('mousedown', (e) => {
   if (!_spaceHeld) return;
-  const wrap = document.getElementById('canvas-wrap');
   _panning = true;
-  _panStart = { x: e.clientX, y: e.clientY, sx: wrap.scrollLeft, sy: wrap.scrollTop, wrap };
+  _panStart = { x: e.clientX, y: e.clientY, sx: window.scrollX, sy: window.scrollY };
   document.body.classList.add('pan-active');
   document.body.classList.remove('pan-ready');
   e.preventDefault();
@@ -488,8 +669,7 @@ window.addEventListener('mousedown', (e) => {
 }, true);
 window.addEventListener('mousemove', (e) => {
   if (!_panning) return;
-  _panStart.wrap.scrollLeft = _panStart.sx - (e.clientX - _panStart.x);
-  _panStart.wrap.scrollTop  = _panStart.sy - (e.clientY - _panStart.y);
+  window.scrollTo(_panStart.sx - (e.clientX - _panStart.x), _panStart.sy - (e.clientY - _panStart.y));
   e.preventDefault();
   e.stopPropagation();
 }, true);
@@ -531,7 +711,7 @@ const HINTS = {
 let tool = 'pen';
 let counter = 0;
 const marks = [];
-let claudeLine = 'Claude: なし';
+let claudeLine = '';
 let dragging = false;
 let activeEl = null;
 let activeId = 0;
@@ -568,18 +748,19 @@ async function syncMarks() {
     status.textContent = '同期 ' + new Date().toLocaleTimeString();
   } catch (e) { status.textContent = '⚠ サーバ未起動'; }
 }
+let claudeItemsCache = [];
 function refreshInfo() {
-  const u = marks.length === 0 ? 'USER: なし' :
-    'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
-  info.textContent = u + '   |   ' + claudeLine;
+  const u = marks.length === 0 ? t('ui.userNone') :
+    t('ui.userPrefix') + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
+  const c = (!claudeItemsCache || claudeItemsCache.length === 0) ? t('ui.claudeNone') :
+    t('ui.claudePrefix') + claudeItemsCache.map(x => `${x.id||'-'}`).join(' ');
+  claudeLine = c;
+  info.textContent = u + '   |   ' + c;
   syncMarks();
 }
 function refreshClaudeInfo(items) {
-  claudeLine = (!items || items.length === 0) ? 'Claude: なし' :
-    'Claude: ' + items.map(c => `${c.id||'-'}`).join(' ');
-  const u = marks.length === 0 ? 'USER: なし' :
-    'USER: ' + marks.map(m => `#${m.id}[${m.kind}](${Math.round(m.cx)},${Math.round(m.cy)})`).join(' ');
-  info.textContent = u + '   |   ' + claudeLine;
+  claudeItemsCache = items || [];
+  refreshInfo();
 }
 
 function attachDeleteHandler(el, id, ...extra) {
@@ -1074,7 +1255,7 @@ async function refreshPageBar() {
   const pages = await fetchPages();
   // ルート2つ以上なら開くボタンに ▼
   const roots = pages.filter(p => !p.parent_id);
-  document.getElementById('open-map').textContent = roots.length >= 2 ? '🗺 ページマップ ▼' : '🗺 ページマップ';
+  document.getElementById('open-map').textContent = roots.length >= 2 ? t('pageMap.dropdown') : t('pageMap');
   const ancestors = getAncestors(pages, currentPageId);
   let bc = '<a data-page-root="1">📒 ノート</a>';
   ancestors.forEach((p, i) => {
@@ -1090,7 +1271,7 @@ async function refreshPageBar() {
 
   const children = getChildren(pages, currentPageId);
   if (children.length === 0) {
-    childrenEl.innerHTML = '<span class="label">子ページなし</span>';
+    childrenEl.innerHTML = '<span class="label">' + t('ui.noChild') + '</span>';
   } else {
     childrenEl.innerHTML = '<span class="label">子:</span> ' +
       children.map(c => `<a data-page="${c.id}">${escapeHtml(c.title)}</a>`).join(' ');
@@ -1162,7 +1343,7 @@ document.getElementById('new-child-page').addEventListener('click', async () => 
     const p = await r.json();
     parentTitle = p.title || currentPageId;
   } catch (e) {}
-  const title = await askPageTitle('親ページ: ' + parentTitle);
+  const title = await askPageTitle(t('ui.parentPrefix') + parentTitle);
   if (!title) return;
   const r = await fetch(SERVER + '/pages', {
     method: 'POST',
@@ -1174,7 +1355,7 @@ document.getElementById('new-child-page').addEventListener('click', async () => 
 });
 
 document.getElementById('new-root-page').addEventListener('click', async () => {
-  const title = await askPageTitle('親: なし (新しいルートページ)');
+  const title = await askPageTitle(t('ui.parentNone'));
   if (!title) return;
   const r = await fetch(SERVER + '/pages', {
     method: 'POST',
@@ -1277,7 +1458,7 @@ function renderMap(allPages) {
   const pages = rootId ? getSubtree(rootId, allPages) : allPages;
   // タイトル更新
   const root = allPages.find(p => p.id === rootId);
-  document.getElementById('map-title').textContent = 'ページマップ — ' + (root ? root.title : '') + ' (クリックで遷移)';
+  document.getElementById('map-title').textContent = t('map.titlePrefix') + (root ? root.title : '') + ' ' + t('map.clickToNavigate');
   const levelByPage = {};
   function lvl(pid) {
     if (levelByPage[pid] !== undefined) return levelByPage[pid];
@@ -1565,7 +1746,7 @@ async function performCrop(rx, ry, rw, rh) {
 }
 
 async function askDeleteConfirm(title, opts = {}) {
-  const { askText = '⚠ ページを削除しますか?', hint = '※ history も含めて削除されます。子ページは残りますがroot扱いになります。' } = opts;
+  const { askText = t('delete.askPage'), hint = t('delete.hintPage') } = opts;
   const modal = document.getElementById('delete-confirm-modal');
   document.getElementById('delete-ask').textContent = askText;
   document.getElementById('delete-target-name').textContent = title || '';
@@ -1588,7 +1769,7 @@ async function fetchHistory() {
   } catch (e) { return []; }
 }
 function renderHistory(items) {
-  openHistoryBtn.textContent = '履歴 (' + items.length + ') ' + (historyPanel.classList.contains('hidden') ? '▾' : '▴');
+  openHistoryBtn.textContent = t('ui.history') + ' (' + items.length + ') ' + (historyPanel.classList.contains('hidden') ? '▾' : '▴');
   historyList.innerHTML = '';
   if (items.length === 0) { historyList.innerHTML = '<div style="color:#888;padding:8px">このページの履歴はありません</div>'; return; }
   [...items].reverse().forEach(it => {
@@ -1606,12 +1787,25 @@ function renderHistory(items) {
   historyList.querySelectorAll('.apply').forEach(b => b.addEventListener('click', () => applyHistory(b.dataset.id)));
   historyList.querySelectorAll('.del').forEach(b => b.addEventListener('click', () => deleteHistory(b.dataset.id)));
 }
+function fitViewBoxToBody() {
+  // body_svg が高さ 760 を超える場合は viewBox を伸ばす (背景 rect も追従)
+  try {
+    const bb = canvasBody.getBBox();
+    const needH = Math.max(760, Math.ceil(bb.y + bb.height + 20));
+    const needW = Math.max(1200, Math.ceil(bb.x + bb.width + 20));
+    svg.setAttribute('viewBox', `0 0 ${needW} ${needH}`);
+    // 背景 rect (svg の最初の子) を伸ばす
+    const bg = svg.querySelector(':scope > rect');
+    if (bg) { bg.setAttribute('width', needW); bg.setAttribute('height', needH); }
+  } catch (e) {}
+}
 async function applyHistory(id) {
   const r = await fetch(SERVER + '/history/' + id);
   const data = await r.json();
   canvasBody.innerHTML = data.body_svg;
+  fitViewBoxToBody();
   currentHistoryId = id;
-  currentTriggerEl.textContent = '現在: ' + (data.trigger || '(無題)');
+  currentTriggerEl.textContent = t('ui.now') + (data.trigger || t('ui.untitled'));
   // body 切替時はペン/印を消す (印は body ごとに紐づくべき)
   layer.innerHTML = '';
   marks.length = 0;
@@ -1917,7 +2111,7 @@ async function refreshFilesList() {
     const items = await r.json();
     const tasksHtml = renderVisualizingTasks();
     if (items.length === 0 && !tasksHtml) {
-      filesList.innerHTML = '<div style="font-size:12px;color:#888;padding:8px 4px;">このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け</div>';
+      filesList.innerHTML = '<div style="font-size:12px;color:#888;padding:8px 4px;">' + t('files.empty') + '</div>';
       return;
     }
     filesList.innerHTML = tasksHtml + (items.length === 0 ? ''
