@@ -15,6 +15,7 @@
   .repo-bar button { font-size: 11px; padding: 3px 9px; cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 5px; }
   .repo-bar button:hover { background: #334155; }
   .repo-dropdown { position: absolute; top: 38px; left: 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 6px; z-index: 100; min-width: 320px; max-width: 600px; }
+  .repo-dropdown.hidden { display: none; }
   .repo-dropdown .item { padding: 7px 10px; cursor: pointer; border-radius: 5px; font-size: 12px; display: flex; gap: 8px; align-items: center; color: #1e293b; }
   .repo-dropdown .item:hover { background: #f0f7ff; }
   .repo-dropdown .item.active { background: #dbeafe; font-weight: 700; }
@@ -113,13 +114,9 @@
   .crop-rect { fill: rgba(124,58,237,0.1); stroke: #7c3aed; stroke-width: 3; stroke-dasharray: 8 4; pointer-events: none; }
   #tool-crop.hidden { display: none; }
 
-  /* レスポンシブ: 狭い画面ではツールボタン群を非表示にして select に */
+  /* tool-btns はアイコンのみで十分コンパクトなので mobile select は廃止 */
   .tool-btns { display: inline-flex; gap: 8px; align-items: center; }
-  .tool-select-mobile { display: none; font-size: 13px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; font-family: inherit; }
-  @media (max-width: 880px) {
-    .tool-btns { display: none; }
-    .tool-select-mobile { display: inline-block; }
-  }
+  .tool-select-mobile { display: none !important; }
   .layer-hidden { display: none; }
 
   .mark-stroke   { fill: rgba(230,57,70,0.04); stroke: #e63946; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; }
@@ -237,7 +234,6 @@
     <span class="repo-current" id="repo-current" title="">読み込み中...</span>
     <button id="repo-switch-btn" title="切り替え">▼</button>
     <span class="spacer"></span>
-    <button id="repo-add-btn" title="リポジトリを手動追加">+ リポジトリ</button>
     <div class="repo-dropdown hidden" id="repo-dropdown"></div>
   </div>
 
@@ -2093,24 +2089,6 @@ document.getElementById('repo-dropdown').addEventListener('click', async (e) => 
   showToast('🔄 リポジトリ切替: 再読込します', 1200);
   setTimeout(() => window.location.reload(), 600);
 });
-document.getElementById('repo-add-btn').addEventListener('click', async () => {
-  const path = window.prompt('リポジトリの絶対パスを入力 (例: /Users/me/my-project)');
-  if (!path) return;
-  const trimmed = path.trim();
-  if (!trimmed.startsWith('/')) {
-    showToast('⚠ 絶対パスで指定してください', 3000);
-    return;
-  }
-  const r = await fetch(SERVER + '/repos', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({path: trimmed, set_active_if_unset: false})
-  });
-  const data = await r.json();
-  if (data.error) { showToast('⚠ ' + data.error, 3000); return; }
-  showToast('✅ 登録: ' + shortPath(data.path), 2200);
-  await refreshRepoBar();
-});
-
 // 初期化
 async function init() {
   await refreshRepoBar();
