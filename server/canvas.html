@@ -8,6 +8,18 @@
   #wrap { max-width: 1200px; margin: 0 auto; padding: 12px; }
 
   /* ページバー (最上部) */
+  .repo-bar { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 6px 12px; margin-bottom: 6px; display: flex; gap: 10px; align-items: center; font-size: 12px; position: relative; }
+  .repo-bar .repo-label { color: #94a3b8; font-weight: 600; }
+  .repo-bar .repo-current { font-family: 'SF Mono', Monaco, Menlo, monospace; color: #f1f5f9; font-weight: 600; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .repo-bar .spacer { flex: 1; }
+  .repo-bar button { font-size: 11px; padding: 3px 9px; cursor: pointer; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 5px; }
+  .repo-bar button:hover { background: #334155; }
+  .repo-dropdown { position: absolute; top: 38px; left: 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 6px; z-index: 100; min-width: 320px; max-width: 600px; }
+  .repo-dropdown .item { padding: 7px 10px; cursor: pointer; border-radius: 5px; font-size: 12px; display: flex; gap: 8px; align-items: center; color: #1e293b; }
+  .repo-dropdown .item:hover { background: #f0f7ff; }
+  .repo-dropdown .item.active { background: #dbeafe; font-weight: 700; }
+  .repo-dropdown .item .path { font-family: 'SF Mono', Monaco, Menlo, monospace; color: #475569; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .repo-dropdown .item.empty { color: #94a3b8; cursor: default; }
   .page-bar { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; }
   .page-bar .breadcrumb a { color: #666; cursor: pointer; text-decoration: none; }
   .page-bar .breadcrumb a:hover { text-decoration: underline; color: #2563eb; }
@@ -182,6 +194,16 @@
 </head>
 <body>
 <div id="wrap">
+  <!-- リポジトリバー (最上部) -->
+  <div class="repo-bar">
+    <span class="repo-label">📁 リポジトリ:</span>
+    <span class="repo-current" id="repo-current" title="">読み込み中...</span>
+    <button id="repo-switch-btn" title="切り替え">▼</button>
+    <span class="spacer"></span>
+    <button id="repo-add-btn" title="リポジトリを手動追加">+ リポジトリ</button>
+    <div class="repo-dropdown hidden" id="repo-dropdown"></div>
+  </div>
+
   <!-- ページバー -->
   <div class="page-bar">
     <span class="breadcrumb" id="breadcrumb">📒 ノート</span>
@@ -400,7 +422,8 @@ let cropStartPt = null;
 let cropEl = null;
 let currentHistoryId = null;
 let lastSeenLatestId = null;
-let currentPageId = 'p2';  // デフォルト: MVを作りたい
+let currentPageId = 'p1';  // デフォルト (init で /current-page で上書き)
+let currentFileMeta = null;  // 画像表示中のファイル情報 ({ name }) / ページ本文表示時は null
 
 function svgPoint(evt) {
   const pt = svg.createSVGPoint();
@@ -510,10 +533,10 @@ function showCommentBox(mark) {
   box.innerHTML = `
     <div class="cb-header">📝 図形 #${mark.id} (${mark.kind}) への指示</div>
     <textarea placeholder="ここに指示を書く (Enterは改行)"></textarea>
-    <div class="cb-hint">Cmd+Enter: 送信 / Esc: 取消</div>
+    <div class="cb-hint">Cmd+Enter: コピー / Esc: 取消</div>
     <div class="cb-actions">
       <button class="cb-cancel">取消</button>
-      <button class="cb-send">送信</button>
+      <button class="cb-send">コピー</button>
     </div>
   `;
   box.style.left = Math.min(window.innerWidth - 400, screenX + window.scrollX + 20) + 'px';
@@ -523,8 +546,10 @@ function showCommentBox(mark) {
   setTimeout(() => ta.focus(), 0);
   const submit = async () => {
     const text = ta.value.trim();
-    if (!text) { box.remove(); return; }
-    const payload = `[Canvas指示 / page=${currentPageId} / ${meta}]\n${text}`;
+    const viewMeta = currentFileMeta
+      ? ` / view=file / file_name=${currentFileMeta.name}`
+      : ` / view=page`;
+    const payload = `[Canvas指示 / page=${currentPageId}${viewMeta} / ${meta}]\n${text}`;
     box.remove();
     try {
       await fetch(SERVER + '/instructions', {
@@ -541,15 +566,13 @@ function showCommentBox(mark) {
     }
   };
   const sendBtn = box.querySelector('.cb-send');
-  sendBtn.disabled = true;
-  ta.addEventListener('input', () => { sendBtn.disabled = !ta.value.trim(); });
-  sendBtn.addEventListener('click', () => { if (!sendBtn.disabled) submit(); });
+  sendBtn.addEventListener('click', () => submit());
   box.querySelector('.cb-cancel').addEventListener('click', () => box.remove());
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { box.remove(); return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
-      if (ta.value.trim()) submit();
+      submit();
     }
   });
 }
@@ -1433,6 +1456,13 @@ async function applyHistory(id) {
   document.querySelectorAll('.comment-box').forEach(b => b.remove());
   // 画像表示中だけ「✂ 切り抜き」ボタン/option を表示、「✕ ページ削除」は逆に非表示 (画像はページ本体ではないので)
   const isImageBody = /^\s*<image\b/.test(data.body_svg || '');
+  // Canvas指示 をClaudeに渡すときに「ページ本文を見ているか / ファイル(画像)を見ているか」を区別するためのフラグ
+  if (isImageBody) {
+    const m = /^📷\s*画像表示:\s*(.+)$/.exec(data.trigger || '');
+    currentFileMeta = { name: m ? m[1].trim() : '(unknown)' };
+  } else {
+    currentFileMeta = null;
+  }
   document.getElementById('tool-crop').classList.toggle('hidden', !isImageBody);
   const cropOpt = document.getElementById('tool-select-crop');
   if (cropOpt) cropOpt.hidden = !isImageBody;
@@ -1811,8 +1841,99 @@ openFilesBtn.addEventListener('click', () => {
   }
 });
 
+// ---------- repo bar ----------
+async function loadActiveRepo() {
+  try {
+    const r = await fetch(SERVER + '/repos/active');
+    return await r.json();
+  } catch (e) { return null; }
+}
+async function loadRepos() {
+  try {
+    const r = await fetch(SERVER + '/repos');
+    return await r.json();
+  } catch (e) { return []; }
+}
+function shortPath(p) {
+  if (!p) return '(none)';
+  const m = /^\/Users\/[^/]+/.exec(p);
+  if (m) return '~' + p.slice(m[0].length);
+  return p;
+}
+async function refreshRepoBar() {
+  const cur = await loadActiveRepo();
+  const lbl = document.getElementById('repo-current');
+  if (cur && cur.repo) {
+    lbl.textContent = shortPath(cur.repo.path);
+    lbl.title = cur.repo.path;
+  } else {
+    lbl.textContent = '(未登録)';
+    lbl.title = '';
+  }
+}
+async function showRepoDropdown() {
+  const dd = document.getElementById('repo-dropdown');
+  const cur = await loadActiveRepo();
+  const repos = await loadRepos();
+  const activeSlug = cur && cur.slug;
+  if (!repos.length) {
+    dd.innerHTML = '<div class="item empty">登録なし — 右側「+ リポジトリ」から追加</div>';
+  } else {
+    dd.innerHTML = repos.map(r => `
+      <div class="item ${r.slug === activeSlug ? 'active' : ''}" data-slug="${r.slug}">
+        <span>${r.slug === activeSlug ? '●' : '○'}</span>
+        <span class="path" title="${r.path}">${shortPath(r.path)}</span>
+      </div>
+    `).join('');
+  }
+  dd.classList.remove('hidden');
+}
+function hideRepoDropdown() {
+  document.getElementById('repo-dropdown').classList.add('hidden');
+}
+document.getElementById('repo-switch-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const dd = document.getElementById('repo-dropdown');
+  if (dd.classList.contains('hidden')) showRepoDropdown(); else hideRepoDropdown();
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.repo-bar')) hideRepoDropdown();
+});
+document.getElementById('repo-dropdown').addEventListener('click', async (e) => {
+  const item = e.target.closest('.item[data-slug]');
+  if (!item) return;
+  const slug = item.dataset.slug;
+  hideRepoDropdown();
+  const r = await fetch(SERVER + '/repos/active', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({slug})
+  });
+  const data = await r.json();
+  if (data.error) { showToast('⚠ ' + data.error, 3000); return; }
+  showToast('🔄 リポジトリ切替: 再読込します', 1200);
+  setTimeout(() => window.location.reload(), 600);
+});
+document.getElementById('repo-add-btn').addEventListener('click', async () => {
+  const path = window.prompt('リポジトリの絶対パスを入力 (例: /Users/me/my-project)');
+  if (!path) return;
+  const trimmed = path.trim();
+  if (!trimmed.startsWith('/')) {
+    showToast('⚠ 絶対パスで指定してください', 3000);
+    return;
+  }
+  const r = await fetch(SERVER + '/repos', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({path: trimmed, set_active_if_unset: false})
+  });
+  const data = await r.json();
+  if (data.error) { showToast('⚠ ' + data.error, 3000); return; }
+  showToast('✅ 登録: ' + shortPath(data.path), 2200);
+  await refreshRepoBar();
+});
+
 // 初期化
 async function init() {
+  await refreshRepoBar();
   // サーバから現在ページを取得 (なければ p2 デフォルト)
   try {
     const r = await fetch(SERVER + '/current-page');
