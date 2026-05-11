@@ -3,6 +3,8 @@
 > **GUI for Claude Code — beyond text dialogue with figures, pen, and motion.**
 > A multimodal canvas where you and Claude point at the same things.
 
+![demo](./docs/demo.gif)
+
 A Claude Code plugin that adds a shared browser canvas. The user draws red shapes; Claude places blue marks/arrows/labels with CSS animation. Pages, history, file attachments, multi-repo isolation, and GPT-Image-2 visualization are all built in.
 
 ## How to use
