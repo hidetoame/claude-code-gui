@@ -425,7 +425,11 @@
 </div>
 
 <script>
-const SERVER = window.location.origin;  // server-served なので相対参照
+// path proxy (= /proxy/canvas/...) 経由でも API 呼び出しを proxy 経由に揃えるため、
+// pathname に応じて base URL を切り替える。直接アクセス (= localhost:8766) では従来通り。
+const SERVER = window.location.origin + (
+  window.location.pathname.startsWith('/proxy/canvas') ? '/proxy/canvas' : ''
+);
 const SVGNS = 'http://www.w3.org/2000/svg';
 // title → data-tip にリネーム (CSS カスタム tooltip を即時表示するため)
 document.querySelectorAll('.bar button[title]').forEach(b => {
