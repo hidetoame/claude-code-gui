@@ -217,6 +217,10 @@
   #files-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-top: 8px; max-height: 360px; overflow-y: auto; }
   #files-panel.hidden { display: none; }
   #files-panel h4 { margin: 0 0 8px; font-size: 13px; color: #666; font-weight: 600; }
+  #files-panel .files-header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  #files-panel .files-header h4 { flex: 1; margin: 0; }
+  #files-panel #files-add-btn { font-size: 12px; padding: 5px 12px; border: 1px solid #2563eb; color: #2563eb; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+  #files-panel #files-add-btn:hover { background: #eff6ff; }
   .file-entry { display: flex; align-items: center; padding: 6px 4px; border-bottom: 1px dashed #eee; gap: 12px; }
   .file-entry:last-child { border-bottom: none; }
   .file-entry .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; background: #f4f4f4; flex-shrink: 0; border: 1px solid #eee; }
@@ -257,7 +261,11 @@
 
   <!-- ファイル一覧パネル -->
   <div id="files-panel" class="hidden">
-    <h4 data-i18n="files.title">📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
+    <div class="files-header">
+      <h4 data-i18n="files.title">📎 ファイル — このページに紐づいたもの (画像/その他/URL)</h4>
+      <button id="files-add-btn" title="ファイル/画像を選んで追加 (ドラッグ&ドロップでも可)" data-i18n-tip="tip.fileAdd" data-i18n="files.addBtn">+ ファイル追加</button>
+      <input type="file" id="files-add-input" multiple style="display:none"/>
+    </div>
     <div id="files-list"></div>
   </div>
 
@@ -480,6 +488,8 @@ const I18N = {
     'history.h4': '会話の履歴 — このページ内の版だけ表示。トリガーを選ぶと、その時のCanvasに戻る。',
     'files.title': '📎 ファイル — このページに紐づいたもの (画像/その他/URL)',
     'files.empty': 'このページにはまだファイルなし — 画像/ファイルをドロップ or URL貼り付け',
+    'files.addBtn': '+ ファイル追加',
+    'tip.fileAdd': 'ファイル/画像を選んで追加 (ドラッグ&ドロップでも可)',
     'modal.visualizeTitle': '✨ GPT-Image-2 でビジュアル化',
     'modal.fromPage': '📝 このページから抽出 (編集可)',
     'modal.fromPageNote': '※ Claudeが親系譜の文脈と関連ファイルも自動で補完',
@@ -548,6 +558,8 @@ const I18N = {
     'history.h4': 'History — versions of this page. Click a trigger to revert to that snapshot.',
     'files.title': '📎 Files — attached to this page (images/files/URLs)',
     'files.empty': 'No files yet on this page — drop images/files or paste URLs',
+    'files.addBtn': '+ Add file',
+    'tip.fileAdd': 'Pick a file/image to add (drag & drop also works)',
     'modal.visualizeTitle': '✨ Visualize with GPT-Image-2',
     'modal.fromPage': '📝 Extracted from this page (editable)',
     'modal.fromPageNote': '* Claude auto-fills parent context and related files',
@@ -615,8 +627,23 @@ applyLang();
 let zoomLevel = 1.0;
 function applyZoom() {
   const c = document.getElementById('canvas');
+  const wrap = document.getElementById('canvas-wrap');
   c.style.width = (100 * zoomLevel) + '%';
   c.style.height = 'auto';
+  if (zoomLevel > 1.001) {
+    // 等倍超: ラッパーをスクロール可能なビューポート化し、はみ出し分を
+    // 画面外に消さずスクロールで見せる。中心を維持して右に寄らないようにする。
+    wrap.style.overflow = 'auto';
+    wrap.style.maxHeight = '78vh';
+    requestAnimationFrame(() => {
+      wrap.scrollLeft = (wrap.scrollWidth  - wrap.clientWidth)  / 2;
+      wrap.scrollTop  = (wrap.scrollHeight - wrap.clientHeight) / 2;
+    });
+  } else {
+    // 等倍以下: 元の通常フロー表示に戻す
+    wrap.style.overflow = 'visible';
+    wrap.style.maxHeight = '';
+  }
   const lbl = document.getElementById('zoom-level');
   if (lbl) lbl.textContent = Math.round(zoomLevel * 100) + '%';
 }
@@ -2006,6 +2033,23 @@ async function handleFileDrop(file) {
   if (choice) { await openFileOnCanvas(entry); showToast('💾 保存 + Canvasで開いた', 3500); }
   else        { showToast('💾 ファイル保存だけ (一覧から再表示できる)', 3500); }
 }
+
+// ===== files-panel: 「+ ファイル追加」ボタンからのファイル選択導線 =====
+(() => {
+  const btn = document.getElementById('files-add-btn');
+  const input = document.getElementById('files-add-input');
+  if (!btn || !input) return;
+  btn.addEventListener('click', (e) => { input.click(); e.currentTarget.blur(); });
+  input.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) {
+      if (f.type && f.type.startsWith('image/')) await handleFileDrop(f);
+      else await handleNonImageDrop(f);
+    }
+    e.target.value = '';
+    if (typeof refreshFilesList === 'function') refreshFilesList();
+  });
+})();
 
 async function handleUrlDrop(url) {
   const choice = await askOpenOnCanvas(url, `🔗 ${url}`);
